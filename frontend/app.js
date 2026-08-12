@@ -361,6 +361,7 @@ function stopRecording() {
 }
 
 micBtn.addEventListener("click", () => {
+  ensureAudioContext(); // geste utilisateur reel : on en profite pour reveiller l'audio
   if (isRecording) {
     stopRecording();
     return;
@@ -391,6 +392,18 @@ let analyser = null;
 let analyserSource = null;
 let rafAmplitude = null;
 
+// Les navigateurs bloquent le son tant qu'un AudioContext n'a pas ete "reveille"
+// par un vrai geste utilisateur. La lecture TTS, elle, est declenchee par un
+// message serveur (asynchrone) -> on prepare/reveille le contexte des le clic
+// sur le micro ou l'envoi du formulaire texte, pour qu'il soit deja pret.
+function ensureAudioContext() {
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
 async function playTTS(text) {
   try {
     const res = await fetch("/api/tts", {
@@ -410,24 +423,35 @@ async function playTTS(text) {
     audioOverride = true;
     applyState(effectiveState());
 
-    setupAnalyser(currentAudio);
+    await setupAnalyser(currentAudio);
 
     currentAudio.addEventListener("ended", onAudioFinished);
     currentAudio.addEventListener("error", onAudioFinished);
     await currentAudio.play();
-  } catch {
+  } catch (err) {
+    if (err && err.name === "NotAllowedError") {
+      showError("Le navigateur a bloque la lecture audio. Clique une fois sur l'interface puis reessaie.");
+    }
     onAudioFinished();
   }
 }
 
-function setupAnalyser(audioEl) {
+async function setupAnalyser(audioEl) {
   try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    analyserSource = audioCtx.createMediaElementSource(audioEl);
-    analyser = audioCtx.createAnalyser();
+    const ctx = ensureAudioContext();
+    // Si le contexte reste suspendu (aucun geste utilisateur recent), on ne le
+    // branche pas au graphe Web Audio : l'element <audio> jouera quand meme le
+    // son nativement, juste sans la reactivite visuelle sur la sphere.
+    if (ctx.state === "suspended") {
+      await ctx.resume().catch(() => {});
+    }
+    if (ctx.state === "suspended") return;
+
+    analyserSource = ctx.createMediaElementSource(audioEl);
+    analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
     analyserSource.connect(analyser);
-    analyser.connect(audioCtx.destination);
+    analyser.connect(ctx.destination);
     const data = new Uint8Array(analyser.frequencyBinCount);
 
     const loop = () => {
@@ -479,6 +503,7 @@ btnTextToggle.addEventListener("click", () => {
 
 textInputBar.addEventListener("submit", (e) => {
   e.preventDefault();
+  ensureAudioContext(); // geste utilisateur reel : on en profite pour reveiller l'audio
   const text = textInput.value.trim();
   if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
   transcriptUser.textContent = text;
