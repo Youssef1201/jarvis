@@ -10,52 +10,64 @@
   <div id="app">
     <header class="topbar">
       <div class="brand">J.A.R.V.I.S</div>
-
-      <div class="clock-panel">
-        <div class="stat" id="stat-cpu">
-          <span class="stat-label">CPU</span>
-          <span class="stat-value" id="cpu-value">--%</span>
-        </div>
-        <div class="time-block">
-          <div class="time-label">LOCAL TIME</div>
-          <div class="time-value" id="clock">--:--:--</div>
-          <div class="date-value" id="date">--/--/----</div>
-        </div>
-        <div class="stat" id="stat-ram">
-          <span class="stat-label">RAM</span>
-          <span class="stat-value" id="ram-value">--%</span>
-        </div>
-      </div>
-
       <div class="conn" id="conn-status">
         <span class="dot"></span>
         <span class="conn-label">connexion...</span>
       </div>
     </header>
+    <div class="scan-rule"></div>
 
-    <button id="menu-toggle" class="menu-toggle" aria-label="Menu">MENU</button>
+    <main class="dashboard">
+      <aside class="module module-left">
+        <div class="module-header">MODULE // SYSTEME</div>
+        <div class="module-row">
+          <span class="row-label">CPU</span>
+          <div class="meter"><div class="meter-fill" id="cpu-fill"></div></div>
+          <span class="row-value" id="cpu-value">--%</span>
+        </div>
+        <div class="module-row">
+          <span class="row-label">RAM</span>
+          <div class="meter"><div class="meter-fill" id="ram-fill"></div></div>
+          <span class="row-value" id="ram-value">--%</span>
+        </div>
+        <div class="module-clock">
+          <div class="time-value" id="clock">--:--:--</div>
+          <div class="date-value" id="date">--/--/----</div>
+        </div>
+        <div class="module-actions">
+          <button id="btn-text-toggle" class="side-btn">Entree texte</button>
+          <button id="btn-mute" class="side-btn">Voix : ON</button>
+        </div>
+      </aside>
 
-    <aside id="side-panel" class="side-panel">
-      <div class="side-section">
-        <div class="side-title">Mode actif</div>
-        <div id="mode-badge" class="mode-badge mode-normal">NORMAL</div>
+      <div class="stage">
+        <canvas id="sphere"></canvas>
+        <div class="state-label" id="state-label">INITIALISATION</div>
+
+        <div class="transcript-box">
+          <div class="transcript-user" id="transcript-user"></div>
+          <div class="transcript-response" id="transcript-response"></div>
+        </div>
       </div>
-      <div class="side-section side-buttons">
-        <button id="btn-memory" class="side-btn">Memoire</button>
-        <button id="btn-text-toggle" class="side-btn">Entree texte</button>
-        <button id="btn-mute" class="side-btn">Voix : ON</button>
-      </div>
-      <div class="side-footer">JARVIS -- local -- v0.1</div>
-    </aside>
 
-    <main class="stage">
-      <canvas id="sphere"></canvas>
-      <div class="state-label" id="state-label">INITIALISATION</div>
-
-      <div class="transcript-box">
-        <div class="transcript-user" id="transcript-user"></div>
-        <div class="transcript-response" id="transcript-response"></div>
-      </div>
+      <aside class="module module-right">
+        <div class="module-header">MODULE // SESSION</div>
+        <div class="module-row">
+          <span class="row-label">Mode</span>
+          <span id="mode-badge" class="mode-badge mode-normal" style="margin-left: auto;">NORMAL</span>
+        </div>
+        <div class="module-row">
+          <span class="row-label">Micro</span>
+          <span class="row-value" id="mic-status" style="margin-left: auto;">pret</span>
+        </div>
+        <div class="module-row">
+          <span class="row-label">Souvenirs</span>
+          <span class="row-value" id="memory-count" style="margin-left: auto;">--</span>
+        </div>
+        <div class="module-actions">
+          <button id="btn-memory" class="side-btn">Memoire</button>
+        </div>
+      </aside>
     </main>
 
     <form id="text-input-bar" class="text-input-bar hidden">

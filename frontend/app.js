@@ -29,7 +29,8 @@ class Sphere {
       const theta = golden * i;
       const x = Math.cos(theta) * radius;
       const z = Math.sin(theta) * radius;
-      this.points.push({ x, y, z });
+      // seeds pour une deformation organique propre a chaque point (effet "blob" type Siri).
+      this.points.push({ x, y, z, seed: i * 0.618, seed2: i * 1.37 });
     }
   }
 
@@ -86,6 +87,11 @@ class Sphere {
     const cosT = Math.cos(this.rotation * 0.6);
     const sinT = Math.sin(this.rotation * 0.6);
 
+    // Deformation organique : chaque point respire a son propre rythme, pour
+    // que la sphere ne soit jamais parfaitement ronde -- un blob holographique
+    // vivant plutot qu'une forme geometrique figee (cf. l'orbe Siri).
+    const wobbleT = t / 1000;
+
     const projected = [];
     for (const p of this.points) {
       // rotation Y puis X legere, pour un mouvement organique.
@@ -94,7 +100,13 @@ class Sphere {
       let y = p.y * cosT - z * sinT;
       z = p.y * sinT + z * cosT;
 
-      const scale = baseR * pulse;
+      const organic =
+        Math.sin(wobbleT * 0.7 + p.seed) * 0.5 +
+        Math.sin(wobbleT * 1.3 + p.seed2) * 0.3 +
+        Math.sin(wobbleT * 0.45 + p.seed * 2.2) * 0.2;
+      const localPulse = pulse * (1 + organic * 0.14);
+
+      const scale = baseR * localPulse;
       const perspective = 1 / (2 - z);
       const sx = cx + x * scale * perspective;
       const sy = cy + y * scale * perspective;
@@ -166,8 +178,6 @@ const connStatus = el("conn-status");
 const modeBadge = el("mode-badge");
 const micBtn = el("mic-btn");
 const stopBtn = el("stop-btn");
-const menuToggle = el("menu-toggle");
-const sidePanel = el("side-panel");
 const btnMemory = el("btn-memory");
 const btnTextToggle = el("btn-text-toggle");
 const btnMute = el("btn-mute");
@@ -189,11 +199,21 @@ function effectiveState() {
   return serverState;
 }
 
+const MIC_STATUS_LABELS = {
+  idle: "pret",
+  listening: "ecoute",
+  thinking: "analyse",
+  speaking: "en pause",
+  error: "erreur",
+};
+
 function applyState(state) {
   sphere.setState(state);
   stateLabel.textContent = STATE_LABELS[state] ?? "";
   stopBtn.classList.toggle("hidden", !(state === "thinking" || state === "speaking"));
   micBtn.classList.toggle("recording", state === "listening");
+  const micStatus = el("mic-status");
+  if (micStatus) micStatus.textContent = MIC_STATUS_LABELS[state] ?? "pret";
 }
 
 function setServerState(state) {
@@ -217,8 +237,12 @@ async function pollSystem() {
     const res = await fetch("/api/system");
     if (!res.ok) return;
     const data = await res.json();
-    el("cpu-value").textContent = `${Math.round(data.cpu_percent)}%`;
-    el("ram-value").textContent = `${Math.round(data.ram_percent)}%`;
+    const cpu = Math.round(data.cpu_percent);
+    const ram = Math.round(data.ram_percent);
+    el("cpu-value").textContent = `${cpu}%`;
+    el("ram-value").textContent = `${ram}%`;
+    el("cpu-fill").style.width = `${Math.min(cpu, 100)}%`;
+    el("ram-fill").style.width = `${Math.min(ram, 100)}%`;
   } catch {
     // pas grave, on reessaiera au prochain tick
   }
@@ -513,10 +537,8 @@ textInputBar.addEventListener("submit", (e) => {
 });
 
 // ---------------------------------------------------------------------------
-// Menu lateral + mute
+// Mute
 // ---------------------------------------------------------------------------
-menuToggle.addEventListener("click", () => sidePanel.classList.toggle("open"));
-
 btnMute.addEventListener("click", () => {
   muted = !muted;
   btnMute.textContent = `Voix : ${muted ? "OFF" : "ON"}`;
@@ -532,9 +554,17 @@ async function loadMemory() {
     const res = await fetch("/api/memory");
     const data = await res.json();
     renderMemory(data);
+    updateMemoryCount(data);
   } catch {
     memoryContent.innerHTML = '<div class="memory-empty">Impossible de charger la memoire.</div>';
   }
+}
+
+function updateMemoryCount(data) {
+  const el2 = el("memory-count");
+  if (!el2) return;
+  const total = Object.values(data).reduce((sum, cat) => sum + Object.keys(cat || {}).length, 0);
+  el2.textContent = total;
 }
 
 function renderMemory(data) {
@@ -612,3 +642,4 @@ function frame(t) {
 requestAnimationFrame(frame);
 
 applyState("idle");
+loadMemory();
