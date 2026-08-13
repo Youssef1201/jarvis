@@ -89,15 +89,57 @@ reponse complete, le HUD recupere l'audio via `POST /api/tts` et le joue en
 analysant son amplitude en temps reel (Web Audio API) pour faire pulser la
 sphere en rythme avec la voix.
 
+### Debugger un probleme de son
+
+Si tu n'entends rien, isole la chaine etape par etape plutot que de deviner :
+
+1. **Teste ElevenLabs seul, sans Claude ni navigateur** :
+   ```bash
+   python test_voice.py
+   ```
+   Ca appelle `/v1/text-to-speech` directement, sauvegarde le mp3 dans
+   `/tmp/jarvis_test_voice.mp3` et le joue avec `afplay` (Mac). Si tu
+   entends "Bonjour, je suis JARVIS.", ElevenLabs fonctionne -> le
+   probleme est cote navigateur. Si ca echoue, corrige `.env` avant
+   d'aller plus loin.
+2. **Regarde le terminal `uvicorn`** pendant un message : chaque appel
+   ElevenLabs logue `[VOICE] Requete ElevenLabs -> ...` puis soit
+   `[VOICE] Audio recu : X KB` (succes), soit le code d'erreur HTTP exact.
+3. **Regarde la console du navigateur** (F12) : le frontend logue
+   `[VOICE] Requete TTS...`, `[VOICE] Audio recu: X KB`, l'etat de
+   l'`AudioContext`, et `[VOICE] Playback started/ended`. Une erreur
+   `NotAllowedError` veut dire que le navigateur bloque l'autoplay --
+   clique une fois sur l'interface (le HUD reveille l'`AudioContext` au
+   clic sur le micro ou l'envoi d'un message texte).
+
+Aucune cle API n'est jamais loguee, seulement un apercu masque
+(`sk_a1b2...9f3e`) pour verifier que `.env` est bien charge.
+
 ## Le HUD
 
-Sphere holographique en canvas 2D (points de Fibonacci projetes en
-perspective, relies par des lignes -- aucune librairie WebGL). Cinq etats
-visuels : `idle`, `listening`, `thinking`, `speaking`, `error`, chacun avec sa
-propre couleur/vitesse de rotation/amplitude. Le panneau lateral ne contient
-que des fonctions reellement implementees (mode actif, memoire, entree texte,
-coupure de la voix) -- pas de boutons decoratifs pour des fonctionnalites qui
-n'existent pas encore.
+Composition minimaliste centree sur le **JARVIS Core** : une sphere
+holographique en canvas 2D (points de Fibonacci projetes en perspective,
+relies par des lignes, aucune librairie WebGL) dont chaque point respire
+selon son propre rythme (sinusoides superposees) -- jamais parfaitement
+ronde, un blob organique qui flotte, pulse et tourne, plutot qu'une forme
+geometrique figee. Cinq etats visuels (`idle`, `listening`, `thinking`,
+`speaking`, `error`), chacun avec sa couleur/vitesse/amplitude, et une
+reactivite reelle a l'audio pendant la lecture TTS.
+
+Autour, quatre modules flottants et semi-transparents (pas de "cards" pleines
+a la SaaS -- juste des coins holographiques) :
+- **JARVIS CORE STATUS** (statut, cerveau, voix, mode actif) + les actions
+  reellement disponibles (entree texte, memoire, coupure de la voix).
+- **DNA ANALYSIS** : helice ADN animee, purement decorative, etiquetee
+  `DEMO` -- ne pretend analyser aucune donnee reelle.
+- **WEATHER** : etiquetee `DEMO` avec une note explicite, en attendant une
+  vraie integration meteo.
+- **VOICE SYSTEM** : etat ElevenLabs (`READY`/`SPEAKING`) et une waveform
+  qui reagit reellement a l'amplitude audio pendant la lecture.
+
+La topbar reste fine et n'affiche que des donnees reelles (CPU/RAM/heure,
+etat de connexion). Rien n'est invente : un module sans donnee reelle est
+explicitement marque `DEMO` plutot que de simuler une fausse valeur.
 
 ## Installation (Mac)
 

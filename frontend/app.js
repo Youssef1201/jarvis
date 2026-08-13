@@ -156,6 +156,202 @@ class Sphere {
 }
 
 // ---------------------------------------------------------------------------
+// DnaHelix : double helice decorative (purement esthetique, aucune donnee reelle).
+// ---------------------------------------------------------------------------
+class DnaHelix {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this._resize();
+    window.addEventListener("resize", () => this._resize());
+  }
+
+  _resize() {
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    this.canvas.width = rect.width * dpr;
+    this.canvas.height = rect.height * dpr;
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.width = rect.width;
+    this.height = rect.height;
+  }
+
+  render(t) {
+    const ctx = this.ctx;
+    const w = this.width;
+    const h = this.height;
+    if (!w || !h) return;
+    ctx.clearRect(0, 0, w, h);
+
+    const rungs = 22;
+    const amp = w * 0.28;
+    const cx = w / 2;
+    const speed = t / 900;
+
+    const points1 = [];
+    const points2 = [];
+    for (let i = 0; i < rungs; i++) {
+      const y = (i / (rungs - 1)) * h;
+      const phase = speed + i * 0.45;
+      const x1 = cx + Math.sin(phase) * amp;
+      const x2 = cx + Math.sin(phase + Math.PI) * amp;
+      const depth1 = (Math.cos(phase) + 1) / 2;
+      const depth2 = (Math.cos(phase + Math.PI) + 1) / 2;
+      points1.push({ x: x1, y, depth: depth1 });
+      points2.push({ x: x2, y, depth: depth2 });
+    }
+
+    // Barreaux entre les deux brins.
+    for (let i = 0; i < rungs; i++) {
+      const a = points1[i];
+      const b = points2[i];
+      const alpha = 0.08 + Math.max(a.depth, b.depth) * 0.18;
+      ctx.strokeStyle = `rgba(77,216,255,${alpha.toFixed(3)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+
+    // Les deux brins.
+    for (const strand of [points1, points2]) {
+      ctx.beginPath();
+      strand.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.strokeStyle = "rgba(77,216,255,0.35)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      for (const p of strand) {
+        const alpha = 0.3 + p.depth * 0.6;
+        const r = 1.3 + p.depth * 1.4;
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(140,230,255,${alpha.toFixed(3)})`;
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// VoiceWave : waveform du module voix, reactive a l'audio quand JARVIS parle.
+// ---------------------------------------------------------------------------
+class VoiceWave {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.data = null; // Uint8Array partagee avec l'analyser audio, ou null si inactif
+    this._resize();
+    window.addEventListener("resize", () => this._resize());
+  }
+
+  _resize() {
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    this.canvas.width = rect.width * dpr;
+    this.canvas.height = rect.height * dpr;
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.width = rect.width;
+    this.height = rect.height;
+  }
+
+  setData(data) {
+    this.data = data;
+  }
+
+  render(t) {
+    const ctx = this.ctx;
+    const w = this.width;
+    const h = this.height;
+    if (!w || !h) return;
+    ctx.clearRect(0, 0, w, h);
+
+    const bars = 32;
+    const gap = 2;
+    const barWidth = w / bars - gap;
+    ctx.fillStyle = "rgba(77,216,255,0.75)";
+
+    for (let i = 0; i < bars; i++) {
+      let magnitude;
+      if (this.data) {
+        const idx = Math.floor((i / bars) * this.data.length);
+        magnitude = this.data[idx] / 255;
+      } else {
+        // Ligne "au repos" doucement ondulante quand JARVIS ne parle pas.
+        magnitude = 0.08 + Math.sin(t / 500 + i * 0.5) * 0.03;
+      }
+      const barHeight = Math.max(2, magnitude * h);
+      const x = i * (barWidth + gap);
+      const y = (h - barHeight) / 2;
+      ctx.fillRect(x, y, barWidth, barHeight);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// BgDepth : grille + particules tres discretes, juste pour la profondeur.
+// ---------------------------------------------------------------------------
+class BgDepth {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.dots = [];
+    this._resize();
+    window.addEventListener("resize", () => this._resize());
+  }
+
+  _resize() {
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    this.canvas.width = rect.width * dpr;
+    this.canvas.height = rect.height * dpr;
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.width = rect.width;
+    this.height = rect.height;
+    const count = Math.floor((this.width * this.height) / 26000);
+    this.dots = Array.from({ length: count }, () => ({
+      x: Math.random() * this.width,
+      y: Math.random() * this.height,
+      seed: Math.random() * 1000,
+    }));
+  }
+
+  render(t) {
+    const ctx = this.ctx;
+    const w = this.width;
+    const h = this.height;
+    if (!w || !h) return;
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.strokeStyle = "rgba(77,216,255,0.05)";
+    ctx.lineWidth = 1;
+    const step = 90;
+    for (let x = 0; x < w; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let y = 0; y < h; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+
+    for (const d of this.dots) {
+      const drift = Math.sin(t / 4000 + d.seed) * 6;
+      const alpha = 0.15 + Math.sin(t / 2000 + d.seed) * 0.1;
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(77,216,255,${Math.max(alpha, 0.05).toFixed(3)})`;
+      ctx.arc(d.x + drift, d.y, 1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Application
 // ---------------------------------------------------------------------------
 const STATE_LABELS = {
@@ -170,12 +366,16 @@ const el = (id) => document.getElementById(id);
 
 const canvas = el("sphere");
 const sphere = new Sphere(canvas);
+const dnaHelix = new DnaHelix(el("dna"));
+const voiceWave = new VoiceWave(el("voice-wave"));
+const bgDepth = new BgDepth(el("bg-depth"));
 
 const stateLabel = el("state-label");
 const transcriptUser = el("transcript-user");
 const transcriptResponse = el("transcript-response");
 const connStatus = el("conn-status");
 const modeBadge = el("mode-badge");
+const coreStatus = el("core-status");
 const micBtn = el("mic-btn");
 const stopBtn = el("stop-btn");
 const btnMemory = el("btn-memory");
@@ -199,12 +399,12 @@ function effectiveState() {
   return serverState;
 }
 
-const MIC_STATUS_LABELS = {
-  idle: "pret",
-  listening: "ecoute",
-  thinking: "analyse",
-  speaking: "en pause",
-  error: "erreur",
+const CORE_STATUS_LABELS = {
+  idle: "ONLINE",
+  listening: "ECOUTE",
+  thinking: "ANALYSE",
+  speaking: "PAROLE",
+  error: "ERREUR",
 };
 
 function applyState(state) {
@@ -212,8 +412,7 @@ function applyState(state) {
   stateLabel.textContent = STATE_LABELS[state] ?? "";
   stopBtn.classList.toggle("hidden", !(state === "thinking" || state === "speaking"));
   micBtn.classList.toggle("recording", state === "listening");
-  const micStatus = el("mic-status");
-  if (micStatus) micStatus.textContent = MIC_STATUS_LABELS[state] ?? "pret";
+  if (coreStatus) coreStatus.textContent = CORE_STATUS_LABELS[state] ?? "ONLINE";
 }
 
 function setServerState(state) {
@@ -222,12 +421,10 @@ function setServerState(state) {
 }
 
 // ---------------------------------------------------------------------------
-// Horloge + stats systeme
+// Horloge + stats systeme (donnees reelles uniquement)
 // ---------------------------------------------------------------------------
 function tickClock() {
-  const now = new Date();
-  el("clock").textContent = now.toLocaleTimeString("fr-FR");
-  el("date").textContent = now.toLocaleDateString("fr-FR");
+  el("clock").textContent = new Date().toLocaleTimeString("fr-FR");
 }
 setInterval(tickClock, 1000);
 tickClock();
@@ -237,12 +434,8 @@ async function pollSystem() {
     const res = await fetch("/api/system");
     if (!res.ok) return;
     const data = await res.json();
-    const cpu = Math.round(data.cpu_percent);
-    const ram = Math.round(data.ram_percent);
-    el("cpu-value").textContent = `${cpu}%`;
-    el("ram-value").textContent = `${ram}%`;
-    el("cpu-fill").style.width = `${Math.min(cpu, 100)}%`;
-    el("ram-fill").style.width = `${Math.min(ram, 100)}%`;
+    el("cpu-value").textContent = `${Math.round(data.cpu_percent)}%`;
+    el("ram-value").textContent = `${Math.round(data.ram_percent)}%`;
   } catch {
     // pas grave, on reessaiera au prochain tick
   }
@@ -259,13 +452,13 @@ function connect() {
 
   ws.addEventListener("open", () => {
     connStatus.classList.add("connected");
-    connStatus.querySelector(".conn-label").textContent = "connecte";
+    connStatus.querySelector(".conn-label").textContent = "SYSTEM ONLINE";
     reconnectDelay = 1000;
   });
 
   ws.addEventListener("close", () => {
     connStatus.classList.remove("connected");
-    connStatus.querySelector(".conn-label").textContent = "deconnecte";
+    connStatus.querySelector(".conn-label").textContent = "HORS LIGNE";
     setTimeout(connect, reconnectDelay);
     reconnectDelay = Math.min(reconnectDelay * 1.6, 10000);
   });
@@ -429,6 +622,7 @@ function ensureAudioContext() {
 }
 
 async function playTTS(text) {
+  console.log(`[VOICE] Requete TTS pour ${text.length} caracteres...`);
   try {
     const res = await fetch("/api/tts", {
       method: "POST",
@@ -436,10 +630,26 @@ async function playTTS(text) {
       body: JSON.stringify({ text }),
     });
     if (!res.ok) {
-      // Pas de voix configuree ou erreur ElevenLabs : on reste en texte, pas bloquant.
+      // Pas de voix configuree ou erreur ElevenLabs : on reste en texte, pas bloquant,
+      // mais on loggue la vraie raison pour pouvoir diagnostiquer.
+      let detail = res.statusText;
+      try {
+        detail = (await res.json()).detail || detail;
+      } catch {
+        /* corps non-JSON, on garde statusText */
+      }
+      console.error(`[VOICE] /api/tts a echoue (${res.status}): ${detail}`);
       return;
     }
+
+    const contentType = res.headers.get("content-type");
     const blob = await res.blob();
+    console.log(`[VOICE] Audio recu: ${(blob.size / 1024).toFixed(1)} KB, MIME: ${contentType}`);
+    if (blob.size === 0) {
+      console.error("[VOICE] Blob audio vide -> rien a jouer.");
+      return;
+    }
+
     const url = URL.createObjectURL(blob);
     stopAudioPlayback();
 
@@ -449,10 +659,19 @@ async function playTTS(text) {
 
     await setupAnalyser(currentAudio);
 
-    currentAudio.addEventListener("ended", onAudioFinished);
-    currentAudio.addEventListener("error", onAudioFinished);
+    currentAudio.addEventListener("ended", () => {
+      console.log("[VOICE] Playback ended");
+      onAudioFinished();
+    });
+    currentAudio.addEventListener("error", () => {
+      console.error("[VOICE] Erreur de lecture audio (element <audio>)", currentAudio?.error);
+      onAudioFinished();
+    });
     await currentAudio.play();
+    console.log("[VOICE] Playback started");
+    setVoiceStatus(true);
   } catch (err) {
+    console.error("[VOICE] Exception pendant la lecture:", err);
     if (err && err.name === "NotAllowedError") {
       showError("Le navigateur a bloque la lecture audio. Clique une fois sur l'interface puis reessaie.");
     }
@@ -463,13 +682,18 @@ async function playTTS(text) {
 async function setupAnalyser(audioEl) {
   try {
     const ctx = ensureAudioContext();
+    console.log(`[VOICE] AudioContext state: ${ctx.state}`);
     // Si le contexte reste suspendu (aucun geste utilisateur recent), on ne le
     // branche pas au graphe Web Audio : l'element <audio> jouera quand meme le
     // son nativement, juste sans la reactivite visuelle sur la sphere.
     if (ctx.state === "suspended") {
       await ctx.resume().catch(() => {});
+      console.log(`[VOICE] AudioContext apres resume(): ${ctx.state}`);
     }
-    if (ctx.state === "suspended") return;
+    if (ctx.state === "suspended") {
+      console.warn("[VOICE] AudioContext toujours suspendu -> lecture native sans reactivite visuelle.");
+      return;
+    }
 
     analyserSource = ctx.createMediaElementSource(audioEl);
     analyser = ctx.createAnalyser();
@@ -483,16 +707,25 @@ async function setupAnalyser(audioEl) {
       analyser.getByteFrequencyData(data);
       const avg = data.reduce((sum, v) => sum + v, 0) / data.length;
       sphere.setAmplitude(Math.min(avg / 90, 1));
+      voiceWave.setData(data);
       rafAmplitude = requestAnimationFrame(loop);
     };
     loop();
-  } catch {
+  } catch (err) {
     // Web Audio non disponible (ex: Safari avec restrictions) : on lit l'audio sans reactivite.
+    console.warn("[VOICE] Web Audio indisponible, lecture native sans reactivite:", err);
   }
 }
 
 function onAudioFinished() {
   stopAudioPlayback();
+}
+
+function setVoiceStatus(speaking) {
+  const dot = el("voice-dot");
+  const status = el("voice-status");
+  if (dot) dot.classList.toggle("speaking", speaking);
+  if (status) status.textContent = speaking ? "SPEAKING" : "READY";
 }
 
 function stopAudioPlayback() {
@@ -511,8 +744,10 @@ function stopAudioPlayback() {
     analyserSource = null;
   }
   analyser = null;
+  voiceWave.setData(null);
   sphere.setAmplitude(0);
   audioOverride = false;
+  setVoiceStatus(false);
   applyState(effectiveState());
 }
 
@@ -637,9 +872,13 @@ memoryForm.addEventListener("submit", async (e) => {
 // ---------------------------------------------------------------------------
 function frame(t) {
   sphere.render(t);
+  dnaHelix.render(t);
+  voiceWave.render(t);
+  bgDepth.render(t);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 applyState("idle");
+setVoiceStatus(false);
 loadMemory();
