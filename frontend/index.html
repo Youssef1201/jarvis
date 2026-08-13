@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>J.A.R.V.I.S</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="bg-depth" class="bg-depth"></canvas>
+
+    <header class="topbar">
+      <div class="brand">J.A.R.V.I.S</div>
+      <div class="topbar-status" id="conn-status">
+        <span class="dot"></span>
+        <span class="conn-label">CONNEXION...</span>
+      </div>
+      <div class="topbar-meta">
+        <span>CPU <b id="cpu-value">--%</b></span>
+        <span>RAM <b id="ram-value">--%</b></span>
+        <span id="clock">--:--:--</span>
+      </div>
+    </header>
+
+    <main class="core-stage">
+      <canvas id="sphere"></canvas>
+      <div class="core-readout">
+        <div class="state-label" id="state-label">INITIALISATION</div>
+        <div class="transcript-box">
+          <div class="transcript-user" id="transcript-user"></div>
+          <div class="transcript-response" id="transcript-response"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Module flottant : etat du systeme + actions -->
+    <aside class="module module-status">
+      <div class="module-header">JARVIS CORE STATUS</div>
+      <div class="module-row"><span class="row-label">STATUS</span><span class="row-value" id="core-status">ONLINE</span></div>
+      <div class="module-row"><span class="row-label">BRAIN</span><span class="row-value">CLAUDE</span></div>
+      <div class="module-row"><span class="row-label">VOICE</span><span class="row-value">ELEVENLABS</span></div>
+      <div class="module-row"><span class="row-label">MODE</span><span id="mode-badge" class="row-value mode-normal">NORMAL</span></div>
+      <div class="module-actions">
+        <button id="btn-text-toggle" class="ghost-btn">Entree texte</button>
+        <button id="btn-memory" class="ghost-btn">Memoire (<span id="memory-count">--</span>)</button>
+        <button id="btn-mute" class="ghost-btn">Voix : ON</button>
+      </div>
+    </aside>
+
+    <!-- Module flottant : meteo (placeholder explicite, pas d'API branchee) -->
+    <aside class="module module-weather">
+      <div class="module-header">WEATHER <span class="module-tag">DEMO</span></div>
+      <div class="weather-body">
+        <div class="weather-temp">21°C</div>
+        <div class="weather-place">Casablanca</div>
+      </div>
+      <div class="module-note">API meteo non branchee -- valeur fictive</div>
+    </aside>
+
+    <!-- Module flottant : helice ADN, purement decoratif -->
+    <aside class="module module-dna">
+      <div class="module-header">DNA ANALYSIS <span class="module-tag">DEMO</span></div>
+      <canvas id="dna" class="dna-canvas"></canvas>
+    </aside>
+
+    <!-- Module flottant : voix ElevenLabs + waveform reactive -->
+    <aside class="module module-voice">
+      <div class="module-header">VOICE SYSTEM</div>
+      <div class="module-row">
+        <span class="row-label">ELEVENLABS</span>
+        <span class="row-value"><span class="status-dot" id="voice-dot"></span><span id="voice-status">READY</span></span>
+      </div>
+      <canvas id="voice-wave" class="wave-canvas"></canvas>
+    </aside>
+
+    <form id="text-input-bar" class="text-input-bar hidden">
+      <input id="text-input" type="text" placeholder="Ecris a JARVIS..." autocomplete="off" />
+      <button type="submit">Envoyer</button>
+    </form>
+
+    <footer class="controls">
+      <button id="mic-btn" class="control-btn mic" title="Parler">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+          <path d="M5 11a7 7 0 0 0 14 0"></path>
+          <path d="M12 18v3"></path>
+        </svg>
+      </button>
+      <button id="stop-btn" class="control-btn stop hidden" title="Interrompre JARVIS">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <rect x="6" y="6" width="12" height="12" rx="1.5"></rect>
+        </svg>
+      </button>
+    </footer>
+
+    <div id="memory-panel" class="memory-panel hidden">
+      <div class="memory-header">
+        <span>Memoire locale</span>
+        <button id="memory-close" aria-label="Fermer">&times;</button>
+      </div>
+      <div id="memory-content" class="memory-content"></div>
+      <form id="memory-form" class="memory-form">
+        <select id="memory-category">
+          <option value="profile">profile</option>
+          <option value="preferences">preferences</option>
+          <option value="study">study</option>
+          <option value="projects">projects</option>
+        </select>
+        <input id="memory-key" placeholder="cle (ex: examen_anatomie)" required />
+        <input id="memory-value" placeholder="valeur" required />
+        <button type="submit">Ajouter</button>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
