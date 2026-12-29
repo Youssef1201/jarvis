@@ -1,0 +1,35 @@
+{
+  "name": "orion",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Orion — système d'intelligence médicale personnel",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node dist-server/orion.mjs",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node tools/build-server.mjs",
+    "voix": "node tools/installer-voix.mjs",
+    "test": "vitest run",
+    "e2e": "node tests/e2e.mjs"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.12.0",
+    "@types/three": "^0.188.0",
+    "jszip": "^3.10.2",
+    "pdfjs-dist": "^6.5.438",
+    "preact": "^11.3.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "meshoptimizer": "^1.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

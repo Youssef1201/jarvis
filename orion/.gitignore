@@ -1,0 +1,9 @@
+node_modules/
+donnees-perso/
+modeles-voix/
+*.db
+*.db-*
+.env*
+!.env.example
+test-results/
+essai.html
