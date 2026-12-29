@@ -109,6 +109,10 @@ export class Moteur {
   }
   boiteDe(ids: string[]) { const min: V3 = [9, 9, 9], max: V3 = [-9, -9, -9]; for (const id of ids) { const s = this.cat.parId.get(id); if (s) for (let a = 0; a < 3; a++) { min[a] = Math.min(min[a], s.b[a]); max[a] = Math.max(max[a], s.b[a + 3]); } } if (min[0] > 8) return { min: [-.3, -.15, 0] as V3, max: [.3, .15, 1.75] as V3 }; return { min, max }; }
 
+  /** Instantané complet de l'image, pour revenir en arrière dans une explication. */
+  photo() { const f = this.plus, b = this.boite; return { op: this.opT.slice(), col: this.colT.slice(), hl: this.hlT.slice(), flux: Float32Array.from({ length: N }, (_, i) => f[i * 4 + 1]), les: Float32Array.from({ length: N }, (_, i) => b[i * 4 + 2]), coupe: (this.uni.uCoupe.value as THREE.Vector4).clone(), cam: { c: this.b.c.clone(), r: this.b.r, th: this.b.th, ph: this.b.ph }, mvt: this.mvt ? { ...this.mvt } : null, etiq: this.etiquettes, focus: this.focus, rot: this.rotationAuto }; }
+  async restaurer(p: ReturnType<Moteur['photo']>) { this.opT.set(p.op); this.colT.set(p.col); this.hlT.set(p.hl); this.revT.fill(1); for (let i = 0; i < N; i++) { this.plus[i * 4 + 1] = p.flux[i]; this.boite[i * 4 + 2] = p.les[i]; } (this.uni.uCoupe.value as THREE.Vector4).copy(p.coupe); this.b.c.copy(p.cam.c); this.b.r = p.cam.r; this.b.th = p.cam.th; this.b.ph = p.cam.ph; if (p.mvt) this.mvt = { ...p.mvt, t: 0 }; else this.mouvement(null); this.etiquettes = p.etiq; this.focus = p.focus; this.rotationAuto = p.rot; this.sale = true; const S = new Set<Sys>(); this.cat.structs.forEach(s => { if (this.opT[s.i] > 0) S.add(s.s); }); await this.exige(S); }
+
   // ───────────────────────── caméra
   cadrer(ids: string[], angle?: Angle, zoom = 1, relief?: Relief) {
     const { min, max } = this.boiteDe(ids); let c: V3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2]; let h = max[2] - min[2], l = Math.hypot(max[0] - min[0], max[1] - min[1]);
