@@ -40220,6 +40220,7 @@ var init_sdk = __esm({
 
 // server/orion.ts
 init_sdk();
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs3 from "node:fs";
 import http from "node:http";
@@ -40393,11 +40394,34 @@ var db = new DatabaseSync(path4.join(DON, "orion.db"));
 db.exec("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS docs(col TEXT, id TEXT, json TEXT, maj TEXT, PRIMARY KEY(col,id)); CREATE TABLE IF NOT EXISTS cache(h TEXT PRIMARY KEY, texte TEXT, quand INT)");
 fs3.chmodSync(path4.join(DON, "orion.db"), 384);
 var reg = new Registre(db);
-var voix = new Voix(process.env.ORION_MODELES ?? path4.join(DON, "modeles-voix"), createRequire(import.meta.url), RACINE);
+var MOD = process.env.ORION_MODELES ?? path4.join(DON, "modeles-voix");
+var ouvrirVoix = () => new Voix(MOD, createRequire(import.meta.url), RACINE);
+var voix = ouvrirVoix();
+var pose = { cours: false, texte: "", erreur: "" };
+function installerVoix(leger) {
+  if (pose.cours) return;
+  pose = { cours: true, texte: "Pr\xE9paration", erreur: "" };
+  let err = "";
+  const e = spawn(process.execPath, [path4.join(RACINE, "tools/installer-voix.mjs"), ...leger ? ["--leger"] : []], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", ORION_DONNEES: DON, ORION_MODELES: MOD }, stdio: ["ignore", "pipe", "pipe"] });
+  e.stdout.on("data", (d) => {
+    const l = String(d).trim().split("\n").pop()?.trim();
+    if (l) pose.texte = l.slice(0, 120);
+  });
+  e.stderr.on("data", (d) => {
+    err = (err + d).slice(-600);
+  });
+  e.on("error", (x) => {
+    pose = { cours: false, texte: "", erreur: x.message };
+  });
+  e.on("exit", (c) => {
+    pose = { cours: false, texte: "", erreur: c ? "Installation interrompue : " + (err.match(/Error: (.*)/)?.[1] ?? "v\xE9rifie ta connexion et l\u2019espace disque") : "" };
+    if (!c) voix = ouvrirVoix();
+  });
+}
 var FCLE = path4.join(DON, "cle-api");
 var cle = () => process.env.ANTHROPIC_API_KEY?.trim() || (fs3.existsSync(FCLE) ? fs3.readFileSync(FCLE, "utf8").trim() : "");
 var MODELES = { rapide: { m: "claude-haiku-5-5", effort: "low" }, standard: { m: "claude-sonnet-5-6", effort: "low" }, expert: { m: "claude-opus-5-6", effort: "medium" } };
-var MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".bin": "application/octet-stream", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".wasm": "application/wasm" };
+var MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".bin": "application/octet-stream", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".wasm": "application/wasm" };
 var HOTES = /* @__PURE__ */ new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 var COL = /^[a-z]{3,20}$/;
 var json = (r, x, c = 200) => {
@@ -40492,6 +40516,13 @@ async function ia(q, r) {
     lib();
   }
 }
+var VERSION3 = (() => {
+  try {
+    return String(JSON.parse(fs3.readFileSync(path4.join(RACINE, "package.json"), "utf8")).version);
+  } catch {
+    return "?";
+  }
+})();
 var srv = http.createServer(async (q, r) => {
   try {
     r.setHeader("x-content-type-options", "nosniff");
@@ -40501,11 +40532,28 @@ var srv = http.createServer(async (q, r) => {
     if (p.startsWith("/api/")) {
       if (M !== "GET" && q.headers["x-orion"] !== "1") return json(r, { erreur: "Origine refus\xE9e" }, 403);
       if (q.headers.origin && !HOTES.has(q.headers.origin.replace("http://", ""))) return json(r, { erreur: "Origine refus\xE9e" }, 403);
-      if (p === "/api/sante") return json(r, { orion: true, ia: { cle: !!cle(), env: !!process.env.ANTHROPIC_API_KEY }, budget: reg.etat(), voix: voix.liste(), whisper: voix.whisper, donnees: DON });
+      if (p === "/api/sante") return json(r, { orion: true, ia: { cle: !!cle(), env: !!process.env.ANTHROPIC_API_KEY }, budget: reg.etat(), voix: voix.liste(), whisper: voix.whisper, pose, donnees: DON, version: VERSION3 });
       if (p === "/api/docs" && M === "GET") {
         const o = {};
         for (const x of db.prepare("SELECT col,json FROM docs").all()) (o[x.col] ??= []).push(JSON.parse(x.json));
         return json(r, o);
+      }
+      if (p === "/api/docs/lot" && M === "POST") {
+        const L = JSON.parse((await corps(q)).toString()), T = Object.entries(L).filter(([c, D]) => COL.test(c) && Array.isArray(D));
+        let n = 0;
+        const ins = db.prepare("INSERT OR REPLACE INTO docs VALUES(?,?,?,?)"), t = (/* @__PURE__ */ new Date()).toISOString();
+        db.exec("BEGIN");
+        try {
+          for (const [c, D] of T) for (const x of D) if (x && typeof x.id === "string" && x.id) {
+            ins.run(c, x.id, JSON.stringify(x), t);
+            n++;
+          }
+          db.exec("COMMIT");
+        } catch (e) {
+          db.exec("ROLLBACK");
+          throw e;
+        }
+        return json(r, { ok: true, n });
       }
       const d = p.match(/^\/api\/docs\/([^/]+)\/([^/]+)$/);
       if (d && COL.test(d[1])) {
@@ -40520,6 +40568,10 @@ var srv = http.createServer(async (q, r) => {
           db.prepare("DELETE FROM docs WHERE col=? AND id=?").run(d[1], id);
           return json(r, { ok: true });
         }
+      }
+      if (p === "/api/voix/installer" && M === "POST") {
+        installerVoix(!!JSON.parse((await corps(q, 1e3)).toString() || "{}").leger);
+        return json(r, pose);
       }
       if (p === "/api/plafond" && M === "PUT") {
         reg.plafond = +JSON.parse((await corps(q, 1e3)).toString()).plafond;
@@ -40568,8 +40620,13 @@ srv.listen(PORT, "127.0.0.1", () => {
   Ctrl+C pour arr\xEAter.
 `);
 });
-for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => {
+var quitter = () => {
   srv.closeAllConnections();
   db.close();
   process.exit(0);
-});
+};
+for (const s of ["SIGINT", "SIGTERM"]) process.on(s, quitter);
+if (process.send) {
+  process.on("disconnect", quitter);
+  srv.on("listening", () => process.send({ pret: PORT }));
+}

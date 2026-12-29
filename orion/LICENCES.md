@@ -28,9 +28,12 @@ Noms français : *Terminologia Anatomica 2* (FIPAT), corrigés à la main. 26 st
 86 structures calculées avec RDKit (BSD-3) à partir des formules SMILES : géométries théoriques (ETKDG/MMFF), pas cristallographiques.
 
 ## Bibliothèques
-three.js (MIT), Preact et signals (MIT), JSZip (MIT/GPL), PDF.js (Apache-2.0), meshoptimizer (MIT), SDK Anthropic (MIT), police Saira (OFL 1.1).
+three.js (MIT), Preact et signals (MIT), JSZip (MIT/GPL), PDF.js (Apache-2.0), meshoptimizer (MIT), SDK Anthropic (MIT), Tesseract.js et données françaises tessdata (Apache-2.0, `public/ocr/`), décodeurs d'images de PDF.js (`public/pdf/`, licences jointes), police Saira (OFL 1.1).
 
-## Voix locales facultatives (non incluses, téléchargées par `npm run voix`)
+## Moteur de l'application Mac (non inclus, téléchargé par `installer.sh`)
+Electron (MIT) et Chromium (BSD et autres, voir le fichier livré avec Electron).
+
+## Voix locales facultatives (non incluses, téléchargées depuis les Réglages ou par `npm run voix`)
 - Synthèse : Piper `fr_FR-tom-medium`, `fr_FR-upmc-medium` ; exécution par sherpa-onnx (Apache-2.0). Le corpus « tom » est distribué sous AGPLv3 : usage personnel.
 - La conversion texte vers phonèmes utilise espeak-ng (GPLv3), inclus dans le paquet sherpa-onnx téléchargé.
 - Reconnaissance : Whisper (MIT).

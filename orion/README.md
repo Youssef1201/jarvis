@@ -4,23 +4,38 @@ Professeur de médecine personnel : corps humain 3D, voix, simulations scientifi
 
 Deux éditions, un seul code :
 
-| | Édition web (claude.ai) | Édition Mac (locale) |
+| | Édition web (claude.ai) | Application Mac |
 |---|---|---|
-| Lancement | ouvrir la page | double-clic sur `orion.command` |
+| Lancement | ouvrir la page | Orion dans le Launchpad |
 | Cerveau IA | ton abonnement Claude, sans facture en plus | clé API Anthropic, plafond bloquant (5 $ par défaut) |
 | Voix | voix de claude.ai | voix d'homme française neuronale, hors ligne |
 | Micro | dictée claude.ai | Whisper, hors ligne |
 | Mot « Orion » | non | oui, facultatif |
+| Sujets scannés | non | oui, lus sur le Mac |
 | Mémoire | espace privé claude.ai | fichier SQLite sur ton Mac |
 
 ## Installer sur Mac
 
-1. Installer [Node.js](https://nodejs.org) 22.13 ou plus récent.
-2. Récupérer le projet : `git clone -b orion https://github.com/Youssef1201/jarvis.git && cd jarvis/orion`
-3. Voix d'homme et micro hors ligne (facultatif, environ 470 Mo) : `npm run voix`. Version légère : `npm run voix -- --leger`.
-4. Lancer : `npm start`, puis http://localhost:4173. Ou double-clic sur `orion.command`.
+Dans Terminal, coller cette ligne puis Entrée (macOS 13 ou plus récent, rien à installer avant, pas de mot de passe) :
 
-Aucun `npm install` n'est nécessaire : la version compilée est fournie. Sans clé API, tout fonctionne sauf les questions libres, les QCM rédigés par l'IA, la correction d'oral et la lecture de photos. La clé se colle dans Réglages : elle reste sur le Mac, lisible par ton seul compte, et n'est jamais envoyée au navigateur.
+```
+curl -fsSL https://raw.githubusercontent.com/Youssef1201/jarvis/orion/orion/installer.sh | bash
+```
+
+Elle télécharge le moteur Electron officiel (120 Mo, empreinte vérifiée), assemble `Orion.app`, la signe localement et la place dans Applications. La relancer met Orion à jour sans toucher aux données. Si un pack `Mes-cours….orion` est dans Téléchargements, il est ouvert au passage.
+
+- **Voix d'homme et micro hors ligne** (facultatif) : Réglages, bouton d'installation (300 ou 730 Mo).
+- **Désinstaller** : mettre `Orion.app` à la corbeille. Les données restent dans `~/Library/Application Support/Orion`.
+- **Sans application** : avec Node.js 22.13 ou plus récent, `npm start` puis http://localhost:4173, ou `orion.command`.
+
+Sans clé API, tout fonctionne sauf les questions libres, les QCM rédigés par l'IA, la correction d'oral et la lecture de photos. La clé se colle dans Réglages : elle reste sur le Mac, lisible par ton seul compte, et n'est jamais envoyée au navigateur.
+
+## Tes cours
+
+- **Pack `.orion`** : programme, cours et annales en un fichier. Double-clic, ou Fichier, « Ouvrir un pack de cours ». Il contient des documents personnels : ne pas le mettre dans ce dépôt public.
+- **Cours, « Tout un dossier »** : PDF, Word et PowerPoint d'un dossier entier ; les doublons sont écartés et chaque fichier rejoint son cours au programme d'après son nom.
+- **Scans** : lus sur le Mac. Des mots peuvent être mal reconnus ; l'original fait foi.
+- **Corrigés** : une question sans corrigé officiel n'est jamais notée.
 
 ## Parler à Orion
 
@@ -47,11 +62,12 @@ npm install
 npm run dev          # interface ; lancer aussi npm start pour l'API
 npm run build        # dist/ et dist-server/
 npm test             # tests unitaires
-npm run e2e          # scénarios A à I dans un navigateur (Playwright requis, aucun appel payant)
+npm run app          # fenêtre d'application (npm i --no-save electron@45.8.2)
+npm run e2e          # scénarios A à I, S et P dans un navigateur (Playwright requis, aucun appel payant)
 node tests/artefact.mjs   # édition web simulée
 ```
 
-`src/noyau` catalogue anatomique et vocabulaire de commandes ; `src/moteur` rendu 3D ; `src/scenes` simulations ; `src/cerveau` compréhension, orchestration, IA ; `src/donnees` mémoire, import, annales, maîtrise, leçons ; `src/voix` ; `src/ui` ; `server` serveur local.
+`src/noyau` catalogue anatomique et vocabulaire de commandes ; `src/moteur` rendu 3D ; `src/scenes` simulations ; `src/cerveau` compréhension, orchestration, IA ; `src/donnees` mémoire, import, annales, maîtrise, leçons ; `src/voix` ; `src/ui` ; `server` serveur local ; `electron` fenêtre Mac.
 
 Une réponse d'IA n'est jamais du code : ce sont des étapes `{dire, actions}` filtrées par `src/cerveau/validation.ts`. Les insertions, innervations et trajets viennent du modèle et de `src/donnees/myologie.ts`, pas de l'IA.
 

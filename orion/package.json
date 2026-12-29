@@ -1,8 +1,10 @@
 {
   "name": "orion",
-  "version": "1.0.0",
+  "productName": "Orion",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
+  "main": "electron/main.cjs",
   "description": "Orion — système d'intelligence médicale personnel",
   "engines": {
     "node": ">=22.13"
@@ -14,7 +16,8 @@
     "voix": "node tools/installer-voix.mjs",
     "test": "vitest run",
     "e2e": "node tests/e2e.mjs",
-    "bundle-server": "node tools/build-server.mjs"
+    "bundle-server": "node tools/build-server.mjs",
+    "app": "electron ."
   },
   "dependencies": {
     "@fontsource-variable/saira": "^6.0.1",
@@ -23,6 +26,7 @@
     "jszip": "^3.10.2",
     "pdfjs-dist": "^6.5.438",
     "preact": "^11.3.0",
+    "tesseract.js": "^7.0.0",
     "three": "^0.188.0"
   },
   "devDependencies": {
