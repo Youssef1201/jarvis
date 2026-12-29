@@ -29,7 +29,10 @@ export class Moteur {
   // caméra orbitale amortie
   cible = new THREE.Vector3(0, 0.88, 0); rayon = 4.2; theta = 0; phi = 1.48; private b = { c: new THREE.Vector3(0, 0.88, 0), r: 4.2, th: 0, ph: 1.48 }; vit = { th: 0, ph: 0 };
   rotationAuto = true; vitesseRot = 0.12; private dernierGeste = 0;
-  qualite: Qualite = 'normale'; private compo?: EffectComposer; private bloom?: UnrealBloomPass; fps = 60; private ratio = 1; decalage = { x: 0, y: 0 };
+  qualite: Qualite = 'normale'; private compo?: EffectComposer; private bloom?: UnrealBloomPass; fps = 60; private ratio = 1; private mg = [0, 0, 60, 150]; private mgV = [0, 0, 60, 150];
+  /** Zones occupées par l'interface (gauche, droite, haut, bas, en px) : la scène se recentre dans l'espace libre. */
+  marges(g: number, d: number, h: number, b: number) { this.mgV = [g, d, h, b]; }
+  private vueLibre() { const w = this.toile.clientWidth, h = this.toile.clientHeight, [g, d, t, b] = this.mg; const k = Math.max(.45, Math.min(1, (w - g - d) / w * 1.3, (h - t - b) / h * 1.22)); return { w: w * k, h: h * k, x: w * k / 2 - (g + (w - g - d) / 2), y: h * k / 2 - (t + (h - t - b) / 2) }; }
   etiquettes: Etiquette[] = []; montrerEtiquettes = true; surEtiquettes?: (l: { e: Etiquette; x: number; y: number; lx: number; ly: number; c: 'g' | 'd' }[]) => void;
   rots: Record<string, Record<string, Rot>> = { d: {}, g: {} }; private mvt: { nom: string; cote: 'd' | 'g'; t: number; boucle: boolean } | null = null;
   sci: SceneSci | null = null; private corpsVis = 1; private corpsVisT = 1; coeur: { actif: boolean; phase: number; fc: number; maj?: (p: number) => { og: number; od: number; vg: number; vd: number } } = { actif: false, phase: 0, fc: 60 };
@@ -138,10 +141,10 @@ export class Moteur {
   }
   private pan(dx: number, dy: number) { const k = this.rayon * Math.tan(this.cam.fov * Math.PI / 360) * 2 / this.toile.clientHeight; const R = new THREE.Vector3().setFromMatrixColumn(this.cam.matrix, 0), U = new THREE.Vector3().setFromMatrixColumn(this.cam.matrix, 1); this.b.c.addScaledVector(R, -dx * k).addScaledVector(U, dy * k); }
   viser(x: number, y: number): string | null {
-    if (this.sci && !this.corpsVisT) return null; const w = this.toile.clientWidth, h = this.toile.clientHeight, o = this.cam.view ? { ...this.cam.view } : null; const ox = this.decalage.x, oy = this.decalage.y;
-    this.cam.setViewOffset(w, h, x + ox, y + oy, 1, 1); this.decor.visible = false; for (const p of this.packs.values()) { p.idM.visible = p.plein.visible; p.plein.userData.v = p.plein.visible; p.fant.userData.v = p.fant.visible; p.plein.visible = p.fant.visible = false; }
+    if (this.sci && !this.corpsVisT) return null; const w = this.toile.clientWidth, h = this.toile.clientHeight, V = this.vueLibre();
+    this.cam.setViewOffset(V.w, V.h, x + V.x, y + V.y, 1, 1); this.decor.visible = false; for (const p of this.packs.values()) { p.idM.visible = p.plein.visible; p.plein.userData.v = p.plein.visible; p.fant.userData.v = p.fant.visible; p.plein.visible = p.fant.visible = false; }
     this.rendu.setRenderTarget(this.rt); this.rendu.setClearColor(0, 0); const fond = this.scene.background; this.scene.background = null; this.rendu.clear(); this.rendu.render(this.scene, this.cam); this.scene.background = fond; const px = new Uint8Array(4); this.rendu.readRenderTargetPixels(this.rt, 0, 0, 1, 1, px); this.rendu.setRenderTarget(null); this.rendu.setClearColor(0x02060d, 1);
-    for (const p of this.packs.values()) { p.idM.visible = false; p.plein.visible = p.plein.userData.v; p.fant.visible = p.fant.userData.v; } this.decor.visible = true; void o; this.appliquerDecalage(); const i = px[0] + px[1] * 256 - 1; return i >= 0 ? this.cat.structs[i]?.id ?? null : null;
+    for (const p of this.packs.values()) { p.idM.visible = false; p.plein.visible = p.plein.userData.v; p.fant.visible = p.fant.userData.v; } this.decor.visible = true; this.appliquerDecalage(); const i = px[0] + px[1] * 256 - 1; return i >= 0 ? this.cat.structs[i]?.id ?? null : null;
   }
 
   // ───────────────────────── mouvements articulaires
@@ -171,7 +174,7 @@ export class Moteur {
 
   // ───────────────────────── rendu
   definirQualite(q: Qualite) { this.qualite = q; this.ratio = 1; this.redim(); if (q === 'haute' && !this.compo) { this.compo = new EffectComposer(this.rendu, new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType })); this.compo.addPass(new RenderPass(this.scene, this.cam)); this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.5, 0.72); this.compo.addPass(this.bloom); this.compo.addPass(new OutputPass()); this.redim(); } }
-  private appliquerDecalage() { const w = this.toile.clientWidth, h = this.toile.clientHeight; if (this.decalage.x || this.decalage.y) this.cam.setViewOffset(w, h, this.decalage.x, this.decalage.y, w, h); else this.cam.clearViewOffset(); }
+  private appliquerDecalage() { const V = this.vueLibre(); this.cam.setViewOffset(V.w, V.h, V.x, V.y, this.toile.clientWidth, this.toile.clientHeight); }
   redim() { const p = this.toile.parentElement!; const w = Math.max(1, p.clientWidth), h = Math.max(1, p.clientHeight); const max = this.qualite === 'eco' ? 1 : this.qualite === 'normale' ? 1.5 : 2; const r = Math.min(devicePixelRatio || 1, max) * this.ratio; this.rendu.setPixelRatio(r); this.rendu.setSize(w, h, false); this.compo?.setPixelRatio(r); this.compo?.setSize(w, h); this.cam.aspect = w / h; this.appliquerDecalage(); this.cam.updateProjectionMatrix(); }
   private t0 = performance.now(); private moy = 16; private nImg = 0; private tEtiq = 0; private enCours = false;
   demarrer() { this.boucle(); }
@@ -187,7 +190,7 @@ export class Moteur {
     if (this.rotationAuto && performance.now() - this.dernierGeste > 1800) this.b.th += dt * this.vitesseRot; else if (Math.abs(this.vit.th) > 1e-4) { this.vit.th *= Math.exp(-dt * 5); }
     const kc = 1 - Math.exp(-dt * 4.2); this.cible.lerp(this.b.c, kc); this.rayon += (this.b.r - this.rayon) * kc; this.theta += (this.b.th - this.theta) * (1 - Math.exp(-dt * 7)); this.phi += (this.b.ph - this.phi) * (1 - Math.exp(-dt * 7));
     this.cam.position.set(this.cible.x + this.rayon * Math.sin(this.phi) * Math.sin(this.theta), this.cible.y + this.rayon * Math.cos(this.phi), this.cible.z + this.rayon * Math.sin(this.phi) * Math.cos(this.theta)); this.cam.near = Math.max(0.004, this.rayon * 0.02); this.cam.far = this.rayon * 6 + 12; this.cam.lookAt(this.cible); this.cam.updateProjectionMatrix();
-    this.anneaux.forEach((a, i) => { a.rotation.y += dt * a.userData.v; a.scale.setScalar(1 + this.niveauVoix * 0.06 * (i + 1)); }); this.sci?.maj(dt, t); this.surImage?.(dt);
+    this.anneaux.forEach((a, i) => { a.rotation.y += dt * a.userData.v; a.scale.setScalar(1 + this.niveauVoix * 0.06 * (i + 1)); }); this.sci?.maj(dt, t); for (let q = 0; q < 4; q++) this.mg[q] += (this.mgV[q] - this.mg[q]) * Math.min(1, dt * 5); this.appliquerDecalage(); this.surImage?.(dt);
     if (this.compo && this.qualite === 'haute') this.compo.render(); else this.rendu.render(this.scene, this.cam);
     this.tEtiq += dt; if (this.tEtiq > (this.qualite === 'eco' ? 0.06 : 0.016)) { this.tEtiq = 0; this.placer(); }
   }
@@ -199,9 +202,9 @@ export class Moteur {
     if (!this.surEtiquettes) return; const L = this.montrerEtiquettes ? [...(this.sci?.etiquettes?.() ?? []), ...this.etiquettes] : []; const w = this.toile.clientWidth, h = this.toile.clientHeight, v = new THREE.Vector3();
     const P: { e: Etiquette; x: number; y: number; lx: number; ly: number; c: 'g' | 'd' }[] = []; for (const e of L) { const p = e.pos(); if (!p) continue; v.copy(p).project(this.cam); if (v.z > 1 || Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02) continue; P.push({ e, x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, lx: 0, ly: 0, c: 'd' }); }
     if (!P.length) { this.surEtiquettes(P); return; }
-    const mx = P.map(p => p.x).sort((a, b) => a - b)[P.length >> 1]; const xmin = Math.min(...P.map(p => p.x)), xmax = Math.max(...P.map(p => p.x)); const haut = 76, bas = h - (w < 700 ? 230 : 190), pas = w < 700 ? 24 : 30;
+    const mx = P.map(p => p.x).sort((a, b) => a - b)[P.length >> 1]; const xmin = Math.min(...P.map(p => p.x)), xmax = Math.max(...P.map(p => p.x)); const [mG, mD, mH, mB] = this.mg; const haut = mH + 14, bas = h - mB - 6, pas = w < 700 ? 24 : 30;
     for (const c of ['g', 'd'] as const) {
-      const col = P.filter(p => !p.e.libre && (p.x < mx || (p.x === mx && P.indexOf(p) % 2 === 0)) === (c === 'g')).sort((a, b) => a.y - b.y); const ecart = Math.min(w * 0.17, 210); const x = c === 'g' ? Math.max(w < 700 ? 130 : 230, xmin - ecart) : Math.min(w - (w < 700 ? 130 : 230), xmax + ecart); let y = haut;
+      const col = P.filter(p => !p.e.libre && (p.x < mx || (p.x === mx && P.indexOf(p) % 2 === 0)) === (c === 'g')).sort((a, b) => a.y - b.y); const ecart = Math.min(w * 0.17, 210); const x = c === 'g' ? Math.max(mG + (w < 700 ? 110 : 165), xmin - ecart) : Math.min(w - mD - (w < 700 ? 110 : 165), xmax + ecart); let y = haut;
       col.forEach((p, i) => { p.c = c; p.lx = x; p.ly = Math.max(y, Math.min(p.y, bas - (col.length - i) * pas)); y = p.ly + pas; });
     }
     for (const p of P) if (p.e.libre) { p.lx = p.x; p.ly = p.y; } this.surEtiquettes(P);

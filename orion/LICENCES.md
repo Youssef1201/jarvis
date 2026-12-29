@@ -32,4 +32,5 @@ three.js (MIT), Preact et signals (MIT), JSZip (MIT/GPL), PDF.js (Apache-2.0), m
 
 ## Voix locales facultatives (non incluses, téléchargées par `npm run voix`)
 - Synthèse : Piper `fr_FR-tom-medium`, `fr_FR-upmc-medium` ; exécution par sherpa-onnx (Apache-2.0). Le corpus « tom » est distribué sous AGPLv3 : usage personnel.
+- La conversion texte vers phonèmes utilise espeak-ng (GPLv3), inclus dans le paquet sherpa-onnx téléchargé.
 - Reconnaissance : Whisper (MIT).

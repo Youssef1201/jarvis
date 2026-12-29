@@ -8,7 +8,7 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "start": "node dist-server/orion.mjs",
+    "start": "node --no-warnings dist-server/orion.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node tools/build-server.mjs",
     "voix": "node tools/installer-voix.mjs",
@@ -17,13 +17,13 @@
     "bundle-server": "node tools/build-server.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/saira": "^6.0.1",
     "@preact/signals": "^2.12.0",
     "@types/three": "^0.188.0",
     "jszip": "^3.10.2",
     "pdfjs-dist": "^6.5.438",
     "preact": "^11.3.0",
-    "three": "^0.188.0",
-    "@fontsource-variable/saira": "^6.0.1"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
@@ -35,6 +35,6 @@
     "vitest": "^5.1.2"
   },
   "optionalDependencies": {
-    "sherpa-onnx-node": "^2.0.4"
+    "sherpa-onnx-node": "1.13.8"
   }
 }

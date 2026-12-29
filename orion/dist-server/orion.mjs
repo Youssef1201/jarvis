@@ -40310,7 +40310,7 @@ var Voix = class {
       const p = path3.join(dir, d);
       const v = d.match(/^vits-piper-(.+)$/);
       if (v && fs2.existsSync(path3.join(p, v[1] + ".onnx"))) this.V.push({ id: v[1], nom: NOMS[v[1]] ?? v[1], dir: p });
-      if (/^sherpa-onnx-whisper-/.test(d)) {
+      if (/^sherpa-onnx-whisper-/.test(d) && (!this.wd || /small/.test(d))) {
         this.whisper = true;
         this.wd = p;
       }
@@ -40362,6 +40362,9 @@ var Voix = class {
   }
 };
 function wav(s, taux) {
+  let pic = 0.01;
+  for (const x of s) pic = Math.max(pic, Math.abs(x));
+  const g = Math.min(3, 0.85 / pic);
   const b = Buffer.alloc(44 + s.length * 2);
   b.write("RIFF", 0);
   b.writeUInt32LE(36 + s.length * 2, 4);
@@ -40375,7 +40378,7 @@ function wav(s, taux) {
   b.writeUInt16LE(16, 34);
   b.write("data", 36);
   b.writeUInt32LE(s.length * 2, 40);
-  for (let i = 0; i < s.length; i++) b.writeInt16LE(Math.max(-1, Math.min(1, s[i])) * 32767, 44 + i * 2);
+  for (let i = 0; i < s.length; i++) b.writeInt16LE(Math.max(-1, Math.min(1, s[i] * g)) * 32767, 44 + i * 2);
   return b;
 }
 

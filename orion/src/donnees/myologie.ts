@@ -120,13 +120,13 @@ for (const x of MUSCLES) for (const i of x.ids) parId.set(i, x);
 export const muscleDe = (id: string): Muscle | undefined => parId.get(id.replace(/\.[dg]$/, ''));
 
 /** Territoires moteurs utilisés pour simuler une paralysie. Les muscles sont listés par nerf d'après la table ci-dessus. */
-export const TERRITOIRES: Record<string, { nom: string; filtre: RegExp; branches: string[]; niveaux: { cle: string; nom: string; ancre: string; epargne: string[] }[]; signe: string; mouvement?: string }> = {
+export const TERRITOIRES: Record<string, { nom: string; filtre: RegExp; branches: string[]; niveaux: { cle: string; nom: string; ancre: string; epargne: string[]; signe?: string }[]; signe: string; mouvement?: string }> = {
   radial: {
     nom: 'Nerf radial', filtre: /radial|interosseux postérieur/i,
     branches: ['radial-nerve', 'muscular-branches-of-radial-nerve', 'superficial-branch-of-radial-nerve', 'deep-branch-of-radial-nerve', 'posterior-interosseous-nerve-of-forearm', 'dorsal-digital-branches-of-radial-nerve', 'posterior-antebrachial-cutaneous-nerve'],
     niveaux: [
       { cle: 'sillon', nom: 'Sillon du nerf radial (fracture de la diaphyse humérale)', ancre: 'radial-groove@humerus', epargne: ['Triceps brachial', 'Anconé'] },
-      { cle: 'supinateur', nom: 'Arcade du supinateur (branche profonde)', ancre: 'head-of-radius@radius', epargne: ['Triceps brachial', 'Anconé', 'Brachioradial', 'Long extenseur radial du carpe', 'Court extenseur radial du carpe', 'Supinateur'] },
+      { cle: 'supinateur', nom: 'Arcade du supinateur (branche profonde)', ancre: 'head-of-radius@radius', epargne: ['Triceps brachial', 'Anconé', 'Brachioradial', 'Long extenseur radial du carpe', 'Court extenseur radial du carpe', 'Supinateur'], signe: 'Extension des doigts et du pouce impossible ; le poignet s’étend encore, mais dévie du côté radial. Pas de vraie main tombante.' },
       { cle: 'aisselle', nom: 'Creux axillaire (béquilles)', ancre: 'surgical-neck-of-humerus@humerus', epargne: [] }],
     signe: 'Main tombante « en col de cygne » : extension du poignet et des MCP impossible', mouvement: 'main-tombante',
   },
