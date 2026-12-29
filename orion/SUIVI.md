@@ -41,6 +41,12 @@ Aussi : modes QCM, oral, reconnaissance 3D, 16 simulations, voix locale (synthè
 4. La maîtrise ne monte que par des réponses, jamais par le temps passé.
 5. `sherpa-onnx-node` figé en 1.13.8 : la version 2 a retiré la conversion texte vers phonèmes nécessaire aux voix Piper.
 
+## Mettre à jour l'édition web
+
+`npm run build`, puis demander à Claude de republier le contenu de `dist/` dans l'artefact privé « Orion » (capacités déclarées : sample avec images, tts, dictation, db, user, downloads, ui). La mémoire est dans `data/users/<id>/lists/<collection>` : garder ces chemins.
+
+La page en ligne n'a pas encore été essayée par une personne connectée : seule une simulation des services claude.ai l'a été.
+
 ## À faire ensuite
 
 1. Essayer sur le Mac : fluidité, voix, micro.
