@@ -1,8 +1,8 @@
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals'; import { sync } from './donnees/nuage';
 import * as E from './cerveau/esprit';
 import { Directeur } from './cerveau/directeur';
 import { interpreter, type Ordre } from './cerveau/interprete';
-import { ErreurIA, etatIA, expliquer, initIA } from './cerveau/ia';
+import { ErreurIA, etatIA, expliquer, initIA, majBudget } from './cerveau/ia';
 import { depot, edition, nouvelId, nuage, ouvrirDepot, type Doc } from './donnees/depot';
 import { ios } from './donnees/session';
 import { LECONS } from './donnees/lecons';
@@ -13,7 +13,7 @@ import type { Action, Etape, Lecon } from './noyau/types';
 import { Moteur, type Qualite } from './moteur/moteur';
 import { Ecoute, type EtatMicro } from './voix/ecoute';
 import { Parole } from './voix/parole';
-export type Panneau = 'matieres' | 'explorer' | 'cours' | 'annales' | 'reviser' | 'progression' | 'conversations' | 'esprit' | 'mise' | 'reglages' | null;
+export type Panneau = 'matieres' | 'explorer' | 'cours' | 'annales' | 'reviser' | 'progression' | 'conversations' | 'esprit' | 'mise' | 'plus' | 'reglages' | null;
 export interface Conversation extends Doc { titre: string; date: number; tours: { q: string; r: string; ia: boolean; date: number }[] }
 interface Suspendu { etapes: Etape[]; i: number; titre: string; lecon: string | null }
 export let cat: Catalogue, moteur: Moteur, dir: Directeur; export const parole = new Parole(), ecoute = new Ecoute();
@@ -27,7 +27,7 @@ export async function demarrer(toile: HTMLCanvasElement) {
   dir.surFin = id => { const l = id && LECONS.find(x => x.id === id); if (l) { prouver(l.titre, 'consulte', 0, l.matiere); signaler({ type: 'lecon', sujet: l.titre }); } else if (!id && dir.etapes.value.length > 4 && dir.titre.value) signaler({ type: 'lecon', sujet: dir.titre.value.slice(0, 120) }); }; parole.diriger = E.segments; moteur.demarrer(); const vue = dir.accueil(); chargement.value = 'Ouverture de ta mémoire'; await ouvrirDepot(t => { chargement.value = t; }); if (depot.erreur) dire(depot.erreur);
   depot.sur(c => { rev.value++; if (c === '*' && depot.erreur) dire(depot.erreur); }); moteur.definirQualite(depot.reglage<Qualite>('qualite', matchMedia('(max-width:700px)').matches ? 'eco' : 'normale')); parole.regler(depot.reglage('vitesse', 1)); vitesse.value = parole.vitesse; rev.value++;
   if (edition.v === 'claude') { const u = (window as any).claude.use; void u('tts').then((t: any) => { parole.tts = t; rev.value++; }, () => {}); void u('dictation').then((d: any) => { ecoute.dictee = d; rev.value++; }, () => {}); } const ia = initIA(); E.naitre({ occupe: () => !pret.value || (innerWidth < 900 && !!panneau.value) || dir.statut.value === 'parle' || dir.statut.value === 'reflexion' || occupeIA.value || micro.value !== 'repos' || saisie.value || travail() !== 'libre' || !!mindmap.value || !!imageSujet.value, activite: () => travail() !== 'libre' ? travail() : dir.statut.value !== 'repos' && (dir.leconId.value || dir.etapes.value.length > 4) ? 'lecon' : 'libre', jouer: (t, ton) => { suspendre(); dir.jouer([{ dire: t, ton, actions: [] }], { titre: '' }); }, noter: t => noterTour('', t, true), panneau: p => { panneau.value = (p || null) as Panneau; }, interroger: x => { sujetRevision.value = x; panneau.value = 'reviser'; }, demander: q => void envoyer(q), vitesse: v => { if (v) changerVitesse(v); return parole.vitesse; }, dire }, ia);
-  navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.ouvrir === 'string') E.ouvrirLien(new URL(e.data.ouvrir, location.href).search); }); addEventListener('pointerdown', () => parole.debloquer(), { once: true }); await Promise.race([vue, new Promise(r => setTimeout(r, 9000))]); pret.value = true; if (typeof speechSynthesis !== 'undefined') speechSynthesis.addEventListener?.('voiceschanged', () => rev.value++); if (depot.reglage('reveil', false) && ecoute.moteur !== 'claude') armerReveil(true);
+  let avant = sync.value.etat; effect(() => { const e = sync.value.etat; if (e === 'en-cours') return; if (e !== avant && edition.v === 'nuage') queueMicrotask(() => void majBudget()); avant = e; }); navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.ouvrir === 'string') E.ouvrirLien(new URL(e.data.ouvrir, location.href).search); }); addEventListener('pointerdown', () => parole.debloquer(), { once: true }); await Promise.race([vue, new Promise(r => setTimeout(r, 9000))]); pret.value = true; if (typeof speechSynthesis !== 'undefined') speechSynthesis.addEventListener?.('voiceschanged', () => rev.value++); if (depot.reglage('reveil', false) && ecoute.moteur !== 'claude') armerReveil(true);
 }
 export function armerReveil(on: boolean) { veille.value = on; ecoute.veiller(on, () => parole.parle || micro.value !== 'repos'); }
 let intercepte: ((t: string) => void) | null = null; /** Un exercice (oral) peut recevoir la prochaine réponse vocale. */ export function capterVoix(f: ((t: string) => void) | null) { intercepte = f; } async function surVoix(t: string) { if (veille.value) setTimeout(() => ecoute.etat === 'repos' && armerReveil(true), 300); if (intercepte) return intercepte(t); return envoyer(t); }

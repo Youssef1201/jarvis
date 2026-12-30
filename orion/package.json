@@ -1,11 +1,11 @@
 {
   "name": "orion",
   "productName": "Orion",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
-  "description": "Orion — système d'intelligence médicale personnel",
+  "description": "Orion : intelligence personnelle et professeur de médecine, installable sur iPhone et Mac",
   "engines": {
     "node": ">=22.13"
   },
@@ -15,9 +15,11 @@
     "build": "tsc --noEmit && vite build && node tools/build-server.mjs",
     "voix": "node tools/installer-voix.mjs",
     "test": "vitest run",
-    "e2e": "node tests/e2e.mjs",
+    "e2e": "node tests/e2e.mjs && node tests/application.mjs",
     "bundle-server": "node tools/build-server.mjs",
-    "app": "electron ."
+    "app": "electron .",
+    "nuage": "node --no-warnings dist-server/nuage-node.mjs",
+    "deploy": "npx --yes wrangler@4.177.0 deploy"
   },
   "dependencies": {
     "@fontsource-variable/saira": "^6.0.1",
@@ -41,5 +43,18 @@
   },
   "optionalDependencies": {
     "sherpa-onnx-node": "1.13.8"
+  },
+  "cloudflare": {
+    "bindings": {
+      "ORION_CODE": {
+        "description": "Ton code d'accès à Orion : choisis une phrase d'au moins 12 caractères que toi seul connais. Elle te sera demandée une fois par appareil."
+      },
+      "DB": {
+        "description": "La mémoire d'Orion : conversations, cours, cartes, souvenirs. Créée automatiquement."
+      },
+      "AI": {
+        "description": "Transcription de la voix (Whisper), dans le quota gratuit de Cloudflare."
+      }
+    }
   }
 }
