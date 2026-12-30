@@ -26,6 +26,7 @@
     "jszip": "^3.10.2",
     "pdfjs-dist": "^6.5.438",
     "preact": "^11.3.0",
+    "qrcode-generator": "^2.0.4",
     "tesseract.js": "^7.0.0",
     "three": "^0.188.0"
   },

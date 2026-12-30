@@ -1,0 +1,16 @@
+{
+  "id": "/", "name": "Orion", "short_name": "Orion", "lang": "fr", "dir": "ltr",
+  "description": "Intelligence personnelle et professeur de médecine : voix, corps humain en 3D, cours, annales, mémoire.",
+  "start_url": "./", "scope": "./", "display": "standalone", "display_override": ["standalone", "minimal-ui"], "orientation": "any",
+  "background_color": "#01040a", "theme_color": "#01040a", "categories": ["education", "medical", "productivity"],
+  "icons": [
+    { "src": "./icones/192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icones/512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icones/adaptable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Réviser", "url": "./?panneau=reviser", "icons": [{ "src": "./icones/192.png", "sizes": "192x192" }] },
+    { "name": "Mes cours", "url": "./?panneau=cours", "icons": [{ "src": "./icones/192.png", "sizes": "192x192" }] },
+    { "name": "Mémoire et carnet", "url": "./?panneau=esprit", "icons": [{ "src": "./icones/192.png", "sizes": "192x192" }] }
+  ]
+}

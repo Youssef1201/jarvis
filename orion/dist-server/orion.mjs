@@ -40421,7 +40421,7 @@ function installerVoix(leger) {
 var FCLE = path4.join(DON, "cle-api");
 var cle = () => process.env.ANTHROPIC_API_KEY?.trim() || (fs3.existsSync(FCLE) ? fs3.readFileSync(FCLE, "utf8").trim() : "");
 var MODELES = { rapide: { m: "claude-haiku-5-5", effort: "low" }, standard: { m: "claude-sonnet-5-6", effort: "low" }, expert: { m: "claude-opus-5-6", effort: "medium" } };
-var MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".bin": "application/octet-stream", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".wasm": "application/wasm" };
+var MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".bin": "application/octet-stream", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".wasm": "application/wasm" };
 var HOTES = /* @__PURE__ */ new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 var COL = /^[a-z]{3,20}$/;
 var json = (r, x, c = 200) => {

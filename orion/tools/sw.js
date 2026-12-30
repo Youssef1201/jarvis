@@ -1,0 +1,15 @@
+/* Service worker d'Orion. FICHIERS est remplacé à la construction par { chemin: empreinte }.
+   L'interface s'ouvre depuis l'appareil, même sans réseau ; /api/ n'est jamais intercepté ni gardé ici. */
+const FICHIERS = __FICHIERS__, NOM = 'orion-app', cle = f => new URL(f + '?v=' + FICHIERS[f], self.registration.scope).href, ICI = Object.keys(FICHIERS);
+const COQUE = f => f === 'index.html' || f === 'manifest.webmanifest' || f.startsWith('assets/') || f.startsWith('icones/'), CORPS = f => f.startsWith('anatomie/') || f === 'molecules.json';
+async function prendre(c, f) { const k = cle(f); if (await c.match(k)) return; const r = await fetch(new URL(f === 'index.html' ? './' : f, self.registration.scope), { cache: 'reload' }); if (!r.ok || r.redirected) throw new Error(f + ' ' + r.status); await c.put(k, r); }
+self.addEventListener('install', e => e.waitUntil((async () => { const c = await caches.open(NOM); await Promise.all(ICI.filter(COQUE).map(f => prendre(c, f))); if (!self.registration.active) await self.skipWaiting(); })()));
+self.addEventListener('activate', e => e.waitUntil((async () => { const c = await caches.open(NOM), bon = new Set(ICI.map(cle)); for (const q of await c.keys()) if (!bon.has(q.url)) await c.delete(q); await self.clients.claim(); })()));
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url), base = new URL(self.registration.scope); if (e.request.method !== 'GET' || u.origin !== base.origin || u.pathname.startsWith(base.pathname + 'api/')) return;
+  const f = e.request.mode === 'navigate' ? 'index.html' : decodeURIComponent(u.pathname.slice(base.pathname.length)); if (!Object.hasOwn(FICHIERS, f) || e.request.headers.has('range')) return;
+  e.respondWith((async () => { const c = await caches.open(NOM), k = cle(f), d = await c.match(k); if (d) return d; const r = await fetch(e.request); if (r.ok && !r.redirected) e.waitUntil(c.put(k, r.clone()).catch(() => {})); return r; })());
+});
+self.addEventListener('message', e => { if (e.data === 'prendre') self.skipWaiting(); if (e.data === 'remplir') e.waitUntil((async () => { const c = await caches.open(NOM); for (const f of ICI.filter(CORPS)) await prendre(c, f).catch(() => {}); })()); });
+self.addEventListener('push', e => { let d = {}; try { d = e.data.json(); } catch { /* message sans contenu */ } e.waitUntil(self.registration.showNotification(d.titre || 'Orion', { body: d.texte || 'Orion a quelque chose à vous dire.', tag: d.id || 'orion', icon: './icones/192.png', badge: './icones/badge-96.png', lang: 'fr', data: { url: d.url || './' } })); });
+self.addEventListener('notificationclick', e => { e.notification.close(); const u = new URL(e.notification.data?.url || './', self.registration.scope); if (u.origin !== location.origin) return; e.waitUntil((async () => { const L = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }); const c = L.find(x => x.visibilityState === 'visible') || L[0]; if (c) { c.postMessage({ ouvrir: u.href }); return c.focus(); } return self.clients.openWindow(u.href); })()); });
