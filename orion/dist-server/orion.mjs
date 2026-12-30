@@ -40243,10 +40243,12 @@ var Registre = class {
     this.db = db2;
     this.jour = jour;
     db2.exec("CREATE TABLE IF NOT EXISTS depenses(id INTEGER PRIMARY KEY, mois TEXT, quand TEXT, modele TEXT, entree INT, sortie INT, lu INT, ecrit INT, cout REAL, cache INT DEFAULT 0); CREATE TABLE IF NOT EXISTS config(k TEXT PRIMARY KEY, v TEXT)");
+    if (!db2.prepare("PRAGMA table_info(depenses)").all().some((c) => c.name === "genre")) db2.exec("ALTER TABLE depenses ADD COLUMN genre TEXT DEFAULT 'demande'");
   }
   db;
   jour;
   reserve = 0;
+  reserveSpark = 0;
   get mois() {
     const d = this.jour();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -40259,6 +40261,19 @@ var Registre = class {
     if (!Number.isFinite(v) || v < 0 || v > 500) throw new Error("Plafond invalide");
     this.db.prepare("INSERT OR REPLACE INTO config VALUES(?,?)").run("plafond", String(v));
   }
+  /** Part du plafond que les initiatives d'Orion ne peuvent pas dépasser. */
+  get plafondSpark() {
+    const r = this.db.prepare("SELECT v FROM config WHERE k=?").get("plafondSpark");
+    return r ? +r.v : 1;
+  }
+  set plafondSpark(v) {
+    if (!Number.isFinite(v) || v < 0 || v > 500) throw new Error("Plafond invalide");
+    this.db.prepare("INSERT OR REPLACE INTO config VALUES(?,?)").run("plafondSpark", String(v));
+  }
+  get spark() {
+    const x = this.db.prepare("SELECT COALESCE(SUM(cout),0) s, COUNT(*) n FROM depenses WHERE mois=? AND genre='spontane'").get(this.mois);
+    return { depense: x.s, plafond: this.plafondSpark, appels: x.n };
+  }
   get depense() {
     return this.db.prepare("SELECT SUM(cout) s FROM depenses WHERE mois=?").get(this.mois).s ?? 0;
   }
@@ -40266,20 +40281,23 @@ var Registre = class {
     const j = Math.ceil(caracteres / 2.2) + images * 3600 + 400;
     return cout(m, { entree: 0, ecrit: j, lu: 0, sortie: max });
   }
-  reserver(c) {
+  reserver(c, spontane = false) {
     if (this.depense + this.reserve + c > this.plafond) return null;
+    if (spontane && this.spark.depense + this.reserveSpark + c > this.plafondSpark) return null;
     this.reserve += c;
+    if (spontane) this.reserveSpark += c;
     let fait = false;
     return () => {
       if (!fait) {
         fait = true;
         this.reserve = Math.max(0, this.reserve - c);
+        if (spontane) this.reserveSpark = Math.max(0, this.reserveSpark - c);
       }
     };
   }
-  noter(m, u) {
+  noter(m, u, spontane = false) {
     const c = cout(m, u);
-    this.db.prepare("INSERT INTO depenses(mois,quand,modele,entree,sortie,lu,ecrit,cout) VALUES(?,?,?,?,?,?,?,?)").run(this.mois, this.jour().toISOString(), m, u.entree, u.sortie, u.lu, u.ecrit, c);
+    this.db.prepare("INSERT INTO depenses(mois,quand,modele,entree,sortie,lu,ecrit,cout,genre) VALUES(?,?,?,?,?,?,?,?,?)").run(this.mois, this.jour().toISOString(), m, u.entree, u.sortie, u.lu, u.ecrit, c, spontane ? "spontane" : "demande");
     return c;
   }
   noterCache(m) {
@@ -40288,9 +40306,23 @@ var Registre = class {
   etat() {
     const p = this.db.prepare("SELECT modele, SUM(cout) cout, COUNT(*) appels, SUM(entree+ecrit) entree, SUM(sortie) sortie, SUM(lu) lu FROM depenses WHERE mois=? AND cache=0 GROUP BY modele").all(this.mois);
     const d = this.depense, pl = this.plafond;
-    return { mois: this.mois, depense: d, plafond: pl, appels: p.reduce((s, x) => s + x.appels, 0), cache: this.db.prepare("SELECT COUNT(*) n FROM depenses WHERE mois=? AND cache=1").get(this.mois).n, parModele: p.map((x) => ({ ...x })), alerte: pl ? d / pl >= 1 ? 100 : d / pl >= 0.8 ? 80 : d / pl >= 0.5 ? 50 : 0 : 100 };
+    return { mois: this.mois, depense: d, plafond: pl, appels: p.reduce((s, x) => s + x.appels, 0), cache: this.db.prepare("SELECT COUNT(*) n FROM depenses WHERE mois=? AND cache=1").get(this.mois).n, parModele: p.map((x) => ({ ...x })), alerte: pl ? d / pl >= 1 ? 100 : d / pl >= 0.8 ? 80 : d / pl >= 0.5 ? 50 : 0 : 100, spark: this.spark };
   }
 };
+
+// nuage/decouvertes.ts
+var EN = { anatomie: "anatomy", astronomie: "space medicine", "histoire de la m\xE9decine": "history of medicine", vision: "vision retina", "paradoxes statistiques": "statistical paradox epidemiology", sommeil: "sleep", chirurgie: "surgery", nerf: "nerve regeneration", main: "hand surgery", retine: "retina", cerveau: "brain", cancer: "cancer", cellule: "cell biology", glycolyse: "glycolysis", coeur: "heart", \u0153il: "eye", oeil: "eye" };
+var net = (t) => String(t ?? "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+async function chercher(env, sujet, f = fetch) {
+  const s = sujet.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N} -]/gu, " ").trim().slice(0, 80);
+  if (!s) return [];
+  const q = EN[s] ?? EN[s.split(" ")[0]] ?? s, d = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10), a = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const u = `${env.TEST_EPMC ?? "https://www.ebi.ac.uk/europepmc/webservices/rest"}/search?query=${encodeURIComponent(`(TITLE:"${q}" OR ABSTRACT:"${q}") AND SRC:MED AND HAS_ABSTRACT:Y AND FIRST_PDATE:[${d} TO ${a}]`)}&format=json&resultType=core&pageSize=12&sort=${encodeURIComponent("CITED desc")}`;
+  const r = await f(u, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(9e3) });
+  if (!r.ok) throw new Error("Europe PMC " + r.status);
+  const j = await r.json();
+  return (j.resultList?.result ?? []).filter((x) => x.title && x.abstractText && (x.pmid || x.doi) && !/retract|erratum|correction/i.test(x.title)).slice(0, 6).map((x) => ({ titre: net(x.title).replace(/\.$/, ""), revue: net(x.journalInfo?.journal?.title), date: net(x.firstPublicationDate), lien: x.doi ? "https://doi.org/" + x.doi : `https://europepmc.org/article/MED/${x.pmid}`, extrait: net(x.abstractText).slice(0, 700), ref: String(x.pmid ?? x.doi) }));
+}
 
 // server/voix.ts
 import fs2 from "node:fs";
@@ -40462,8 +40494,8 @@ async function ia(q, r) {
       return r.end();
     }
   }
-  const car = String(b.systeme ?? "").length + T.reduce((s, t) => s + t.content.length, 0), lib = reg.reserver(reg.estimer(m, car, max, im.length));
-  if (!lib) return json(r, { erreur: `Plafond mensuel de ${reg.plafond} $ : cet appel pourrait le d\xE9passer, il est donc bloqu\xE9. Les le\xE7ons et l\u2019entra\xEEnement restent disponibles.`, code: "plafond" }, 402);
+  const car = String(b.systeme ?? "").length + T.reduce((s, t) => s + t.content.length, 0), sp = b.spontane === true, lib = reg.reserver(reg.estimer(m, car, max, im.length), sp);
+  if (!lib) return json(r, { erreur: sp ? "Le budget des initiatives d\u2019Orion est \xE9puis\xE9 pour ce mois." : `Plafond mensuel de ${reg.plafond} $ : cet appel pourrait le d\xE9passer, il est donc bloqu\xE9. Les le\xE7ons et l\u2019entra\xEEnement restent disponibles.`, code: "plafond" }, 402);
   const ab = new AbortController();
   r.on("close", () => ab.abort());
   let u = { entree: 0, sortie: 0, lu: 0, ecrit: 0 }, car2 = 0, compte = false;
@@ -40494,7 +40526,7 @@ async function ia(q, r) {
     });
     const f = await s.finalMessage();
     pr(f.usage);
-    reg.noter(m, u);
+    reg.noter(m, u, sp);
     compte = true;
     o();
     if (f.stop_reason === "refusal") env({ erreur: "Claude a refus\xE9 cette demande. Reformule-la dans un cadre p\xE9dagogique.", code: "refus" });
@@ -40505,7 +40537,7 @@ async function ia(q, r) {
     env({ budget: reg.etat() });
     r.end();
   } catch (e) {
-    if (!compte && (u.entree || u.ecrit || u.lu || car2)) reg.noter(m, { ...u, sortie: Math.max(u.sortie, ab.signal.aborted ? Math.min(max, Math.ceil(car2 / 2.5) + 1500) : Math.ceil(car2 / 2.5)) });
+    if (!compte && (u.entree || u.ecrit || u.lu || car2)) reg.noter(m, { ...u, sortie: Math.max(u.sortie, ab.signal.aborted ? Math.min(max, Math.ceil(car2 / 2.5) + 1500) : Math.ceil(car2 / 2.5)) }, sp);
     const st = e?.status;
     const msg = st === 401 ? "Cl\xE9 API refus\xE9e. V\xE9rifie-la dans R\xE9glages." : st === 429 ? "Trop de demandes : attends une minute." : st === 400 && /credit/i.test(String(e?.message)) ? "Cr\xE9dit API \xE9puis\xE9 sur ton compte Anthropic." : st >= 500 ? "Le service Claude est momentan\xE9ment indisponible." : "Connexion \xE0 Claude impossible.";
     if (r.headersSent) {
@@ -40574,8 +40606,17 @@ var srv = http.createServer(async (q, r) => {
         return json(r, pose);
       }
       if (p === "/api/plafond" && M === "PUT") {
-        reg.plafond = +JSON.parse((await corps(q, 1e3)).toString()).plafond;
+        const b = JSON.parse((await corps(q, 1e3)).toString());
+        if (b.plafond !== void 0) reg.plafond = +b.plafond;
+        if (b.spark !== void 0) reg.plafondSpark = +b.spark;
         return json(r, reg.etat());
+      }
+      if (p === "/api/decouvertes" && M === "GET") {
+        try {
+          return json(r, { liste: await chercher({}, u.searchParams.get("q") ?? "") });
+        } catch {
+          return json(r, { liste: [] });
+        }
       }
       if (p === "/api/cle" && M === "PUT") {
         const c = String(JSON.parse((await corps(q, 2e3)).toString()).cle ?? "").trim();

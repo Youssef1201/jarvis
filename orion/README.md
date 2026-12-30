@@ -1,20 +1,25 @@
 # Orion
 
-Professeur de médecine personnel : corps humain 3D, voix, simulations scientifiques, cours, annales et révision.
+Intelligence personnelle et professeur de médecine : corps humain 3D, voix, simulations scientifiques, cours, annales, révision, et un caractère à lui.
 
-Deux éditions, un seul code :
+**Installer sur iPhone et Mac : [docs/INSTALLATION.md](docs/INSTALLATION.md).** Le moteur de personnalité est décrit dans [docs/SPARK.md](docs/SPARK.md).
 
-| | Édition web (claude.ai) | Application Mac |
-|---|---|---|
-| Lancement | ouvrir la page | Orion dans le Launchpad |
-| Cerveau IA | ton abonnement Claude, sans facture en plus | clé API Anthropic, plafond bloquant (5 $ par défaut) |
-| Voix | voix de claude.ai | voix d'homme française neuronale, hors ligne |
-| Micro | dictée claude.ai | Whisper, hors ligne |
-| Mot « Orion » | non | oui, facultatif |
-| Sujets scannés | non | oui, lus sur le Mac |
-| Mémoire | espace privé claude.ai | fichier SQLite sur ton Mac |
+[![Déployer sur Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Youssef1201/jarvis/tree/orion/orion)
 
-## Installer sur Mac
+Trois éditions, un seul code. L'édition en ligne est celle à installer ; les deux autres restent utilisables.
+
+| | En ligne (iPhone, Mac) | Application Mac locale | Artefact claude.ai |
+|---|---|---|---|
+| Lancement | icône sur l'écran d'accueil et dans le Dock | Orion dans le Launchpad | ouvrir la page |
+| Cerveau IA | clé API Anthropic sur ton serveur, plafond bloquant (5 $ par défaut) | clé API Anthropic sur le Mac, même plafond | ton abonnement Claude, sans facture en plus |
+| Voix | voix de l'appareil, jouée par SPARK | voix d'homme française neuronale, hors ligne | voix de claude.ai |
+| Micro | Whisper sur ton serveur, conversation mains libres | Whisper, hors ligne | dictée claude.ai |
+| Mot « Orion » | non | oui, facultatif | non |
+| Sujets scannés | oui, lus sur l'appareil | oui, lus sur le Mac | non |
+| Notifications, initiatives application fermée | oui | non | non |
+| Mémoire | ta base D1, copie hors ligne sur chaque appareil | fichier SQLite sur ton Mac | espace privé claude.ai |
+
+## Application Mac locale (facultative)
 
 Dans Terminal, coller cette ligne puis Entrée (macOS 13 ou plus récent, rien à installer avant, pas de mot de passe) :
 
@@ -48,7 +53,7 @@ Maintenir **Espace** ou cliquer sur le micro. Exemples :
 
 Ces commandes et les cinq leçons intégrées sont traitées sur place, gratuitement. Le reste part vers l'IA.
 
-## Coûts (édition Mac)
+## Coûts
 
 - Coût fixe : 0 €.
 - Une explication avec `claude-sonnet-5-6` : de l'ordre de 0,03 $, soit environ 150 par mois pour 5 $. **Estimation** calculée sur les tarifs publics, pas mesurée en usage réel. Le compteur des Réglages affiche la vraie dépense.
@@ -63,11 +68,13 @@ npm run dev          # interface ; lancer aussi npm start pour l'API
 npm run build        # dist/ et dist-server/
 npm test             # tests unitaires
 npm run app          # fenêtre d'application (npm i --no-save electron@45.8.2)
-npm run e2e          # scénarios A à I, S et P dans un navigateur (Playwright requis, aucun appel payant)
+npm run e2e          # scénarios A à I, S et P, puis l'application en ligne à deux appareils (Playwright requis, aucun appel payant)
+npm run deploy       # Cloudflare ; ou npm run nuage sur n'importe quel serveur Node 22 (ORION_CODE requis)
+node tests/workerd.mjs   # le même serveur dans le moteur de Cloudflare
 node tests/artefact.mjs   # édition web simulée
 ```
 
-`src/noyau` catalogue anatomique et vocabulaire de commandes ; `src/moteur` rendu 3D ; `src/scenes` simulations ; `src/cerveau` compréhension, orchestration, IA ; `src/donnees` mémoire, import, annales, maîtrise, leçons ; `src/voix` ; `src/ui` ; `server` serveur local ; `electron` fenêtre Mac.
+`src/noyau` catalogue anatomique et vocabulaire de commandes ; `src/moteur` rendu 3D ; `src/scenes` simulations ; `src/cerveau` compréhension, orchestration, IA ; `src/donnees` mémoire, import, annales, maîtrise, leçons ; `src/voix` ; `src/ui` ; `spark` personnalité, sans dépendance, réutilisable par d'autres assistants ; `nuage` serveur en ligne ; `server` serveur local ; `electron` fenêtre Mac.
 
 Une réponse d'IA n'est jamais du code : ce sont des étapes `{dire, actions}` filtrées par `src/cerveau/validation.ts`. Les insertions, innervations et trajets viennent du modèle et de `src/donnees/myologie.ts`, pas de l'IA.
 

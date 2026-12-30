@@ -2,7 +2,22 @@
 
 Fichier de reprise : lire ceci d'abord, puis `README.md`. Branche `orion`, dossier `orion/`. L'ancien projet, à la racine du dépôt, n'a pas été modifié.
 
-## Fait et testé (29 décembre 2026)
+## Version 2 : application installable et SPARK (30 décembre 2026)
+
+Édition en ligne (`nuage/`, `src/donnees/{nuage,session}.ts`, `src/ui/{acces,esprit}.tsx`, `src/cerveau/esprit.ts`) et moteur de personnalité (`spark/`, voir `docs/SPARK.md`).
+
+| Vérifié automatiquement | Où |
+|---|---|
+| Accès, sessions, frein, clé chiffrée, synchronisation, budget, notifications, veille | `tests/nuage.test.ts` (serveur) et `tests/workerd.mjs` (moteur réel de Cloudflare, en local) |
+| Personnalité : silence, initiative, registres, mémoire, absence de réplique stockée | `tests/spark.test.ts` |
+| Fusion de deux appareils, voix, actions, budget Mac | `tests/client.test.ts` |
+| Première rencontre, réponse, souvenir, rappel, refus, mode bloc, deux appareils, conflit hors ligne, Face ID simulé, mode avion, dictée, mains libres | `tests/application.mjs` |
+
+**Pas encore vérifié** : vraie API Claude (qualité de l'humour et des initiatives), vrai compte Cloudflare, vrai iPhone, vrai MacBook, vraies notifications Apple, vraie voix dans Whisper.
+
+À savoir : sur iPhone, la voix est celle du système ; Apple ne laisse pas une application web écouter ni parler écran éteint. Une conversation modifiée des deux côtés est réunie ; pour le reste, la version la plus récente gagne.
+
+## Version 1 : fait et testé (29 décembre 2026)
 
 | Scénario | Ce qui est vérifié automatiquement |
 |---|---|
