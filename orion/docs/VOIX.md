@@ -38,11 +38,12 @@ Effet mesuré de la chaîne, naturel avant → après, puis erreurs de transcrip
 
 | Maillon, mesuré dans l'environnement de développement | Mac (serveur local) | claude.ai (navigateur) |
 |---|---|---|
-| Fin de phrase → texte compris | 2,1 à 2,4 s (Whisper small) | 0,6 à 0,7 s (dictée simulée) |
+| Fin de phrase → texte compris | 2,1 à 2,4 s (Whisper small) | 0,6 à 0,8 s (dictée simulée) |
+| dont transcription de 5 s de parole | 0,8 s (Whisper base), 2,4 à 3,3 s (Whisper small) | sans objet |
 | Première phrase fabriquée | 0,8 à 0,9 s | 1,7 s |
-| Interruption → silence | 0,17 s | 0,13 à 0,17 s |
+| Interruption → silence | 0,17 s | 0,13 à 0,30 s |
 
-Ce ne sont pas des mesures de MacBook. Le laboratoire vocal affiche celles de l'appareil.
+Pour converser, l'installation légère (350 Mo) répond plus vite ; la précise (790 Mo) reconnaît mieux les termes rares. Ce ne sont pas des mesures de MacBook. Le laboratoire vocal affiche celles de l'appareil.
 
 ## Essayer
 
