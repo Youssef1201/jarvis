@@ -10,8 +10,9 @@ import { choisirHumour, type Trait_ } from './humour';
 import { cultiver, depuisModele, engendrer, type Monde, poidsGraine, REPOS } from './curiosite';
 import { aujourdhui, candidats, choisir, frein, programmer, saillance, type Frein } from './initiative';
 import { Actionneur } from './actions';
-import { diriger, type Segment, TONS } from './direction';
+import { diriger, type Jeu, type Segment, TONS } from './direction';
 import { demandeSpontanee, identite, situation } from './consigne';
+import { type Echange, mesure, tics } from './naturel';
 /** Où vivent l'état et les souvenirs : fourni par l'application hôte (base locale, synchronisée, mémoire…). */
 export interface Support { etat(): EtatSpark | null | undefined; enregistrer(e: EtatSpark): void; souvenirs(): Souvenir[]; poser(s: Souvenir): void; oter(id: string): void }
 export interface Options { profil: string; support: Support; alea?: Alea; maintenant?: () => number; heure?: (t: number) => number; actions?: Actionneur }
@@ -40,13 +41,13 @@ export class Spark {
     if (!p || !this.e.reglages.actif) return null; const g = this.registre(), t = this.traits; if (frein(this.e, this.e.reglages, t, { maintenant: T, heure: this.H(T), registre: g }, true)) return null; if (this.r() > p * (.45 + .6 * t.spontaneite) * (.4 + .8 * this.e.relation.accueil)) return null; this.cultiver(); return this.proposer(g, e);
   }
   /** Quelqu'un parle. Lecture locale de la situation, puis bloc de contexte pour le modèle. */
-  entendre(texte: string, o: { sujet?: string; date?: string; prealable?: string } = {}): Ecoute_ {
+  entendre(texte: string, o: { sujet?: string; date?: string; prealable?: string; historique?: Echange[]; oral?: boolean } = {}): Ecoute_ {
     const T = this.T(), E = this.e, d = E.traces.at(-1); const enReponseA = d && d.issue === 'attente' && T - d.date < 45 * 6e4 ? d : null; const reaction = lireReaction(texte), g = this.registre(texte); this.dernierRegistre = g; let rel = echange(apprendre(E.relation, reaction, E.mecanismes.at(-1) ? { mecanisme: E.mecanismes.at(-1)!.m } : null, T), T), traces = E.traces;
     if (enReponseA) { const bon = reaction.effet !== 'plus-tard' && reaction.effet !== 'stop-initiative'; rel = retour(rel, enReponseA, bon, this.H(enReponseA.date)); traces = traces.map(x => x === d ? { ...x, issue: bon ? 'accueillie' as const : 'refusee' as const } : x); }
     const sujet = o.sujet ?? sujetDe(texte); const reglages = reaction.effet === 'plus-tard' ? { ...E.reglages, occupeJusqua: T + 1.5 * HEURE } : reaction.effet === 'stop-initiative' ? { ...E.reglages, silencieux: true } : E.reglages.occupeJusqua > T ? { ...E.reglages, occupeJusqua: 0 } : E.reglages; const ev: Evenement[] = [{ type: 'message', date: T, ...(sujet ? { sujet } : {}) }, ...(reaction.valeur ? [{ type: 'reaction' as const, date: T, valeur: reaction.valeur }] : [])];
     let h = this.humeur; for (const x of ev) h = appliquer(h, pousser(x)); this.ecrire({ closes: enReponseA && traces.at(-1)?.issue === 'accueillie' ? this.reposer(enReponseA, true) : E.closes, relation: rel, traces, reglages, humeur: h, journal: [...E.journal, ...ev].slice(-260) }); ev.forEach(x => this.abo.forEach(f => f(x)));
     const souvenirs = this.e.reglages.memoire && g.nom !== 'critique' ? this.memoire.rappeler([texte, enReponseA?.texte ?? ''].join(' '), T, 6) : []; this.memoire.toucher(souvenirs, T); const humour = this.e.reglages.actif ? choisirHumour({ profil: this.profil, traits: this.traits, humeur: h, registre: g, etat: this.e, souvenirs: this.s.souvenirs(), texte, maintenant: T, heure: this.H(T), r: this.r }) : null;
-    if (humour) this.ecrire({ mecanismes: [...this.e.mecanismes, { m: humour.mecanisme, date: T, f: humour.matiere.at(-1) }].slice(-24) }); const bloc = situation({ registre: g, humeur: h, souvenirs, humour, etat: this.e, maintenant: T, date: o.date ?? dateTexte(T), prealable: [enReponseA?.texte ? `Tu venais de lui dire de toi-même : « ${enReponseA.texte} ». Il te répond peut-être.` : '', o.prealable ?? ''].filter(Boolean).join('\n') || undefined }); return { registre: g, reaction, situation: bloc, humour, souvenirs, enReponseA };
+    if (humour) this.ecrire({ mecanismes: [...this.e.mecanismes, { m: humour.mecanisme, date: T, f: humour.matiere.at(-1) }].slice(-24) }); const bloc = situation({ registre: g, humeur: h, souvenirs, humour, etat: this.e, maintenant: T, date: o.date ?? dateTexte(T), tics: tics(o.historique ?? [], this.e.reglages.appellation), mesure: g.nom === 'critique' || g.nom === 'detresse' ? null : mesure(texte, o.oral), prealable: [enReponseA?.texte ? `Tu venais de lui dire de toi-même : « ${enReponseA.texte} ». Il te répond peut-être.` : '', o.prealable ?? ''].filter(Boolean).join('\n') || undefined }); return { registre: g, reaction, situation: bloc, humour, souvenirs, enReponseA };
   }
   identite() { return identite(this.profil, this.traits, this.e.reglages, this.actions.noms()); }
   /** Ligne « interieur » écrite par le modèle : filtrée avant d'entrer en mémoire. */
@@ -80,7 +81,7 @@ export class Spark {
   proposerAction(a: ActionProposee, spontanee: boolean, consenti = false) { return this.actions.executer(a, { spontanee, consenti, registre: this.dernierRegistre ?? undefined }); }
 
   // ───────── Voix
-  voix(texte: string, ton?: string): Segment[] { const g = this.dernierRegistre ?? undefined, x = TONS.includes(ton as Ton) ? ton as Ton : undefined; return diriger(texte, { ton: g && x ? tonPermis(g, x) : x, profil: this.profil, registre: g, humeur: this.humeur, r: this.r }); }
+  voix(texte: string, ton?: string, jeu?: Jeu): Segment[] { const g = this.dernierRegistre ?? undefined, x = TONS.includes(ton as Ton) ? ton as Ton : undefined; return diriger(texte, { ton: g && x ? tonPermis(g, x) : x, jeu, profil: this.profil, registre: g, humeur: this.humeur, r: this.r }); }
   entretenir() { this.memoire.oublier(this.T()); }
 }
 /** Sujet d'une phrase, sans modèle : les mots porteurs, dans l'ordre. Sert seulement à compter les répétitions. */

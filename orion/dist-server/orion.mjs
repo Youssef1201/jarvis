@@ -40327,7 +40327,212 @@ async function chercher(env, sujet, f = fetch) {
 // server/voix.ts
 import fs2 from "node:fs";
 import path3 from "node:path";
+
+// src/voix/signature/analyse.ts
+var DEC = 6;
+function rogner(x, taux, avant = 0.025, apres = 0.07) {
+  const b = Math.round(taux * 0.01), n = Math.floor(x.length / b), e = new Float32Array(n);
+  let max = 0;
+  for (let i2 = 0; i2 < n; i2++) {
+    let s = 0;
+    for (let k = i2 * b; k < (i2 + 1) * b; k++) s += x[k] * x[k];
+    e[i2] = Math.sqrt(s / b);
+    max = Math.max(max, e[i2]);
+  }
+  const S = Math.max(max * 0.012, 4e-4);
+  let i = 0, j = n - 1;
+  while (i < n && e[i] < S) i++;
+  while (j > i && e[j] < S) j--;
+  if (i >= n) return x.slice(0, 0);
+  const y = x.slice(Math.max(0, i * b - Math.round(avant * taux)), Math.min(x.length, (j + 1) * b + Math.round(apres * taux))), f = Math.min(y.length >> 1, Math.round(taux * 6e-3));
+  for (let k = 0; k < f; k++) {
+    y[k] *= k / f;
+    y[y.length - 1 - k] *= k / f;
+  }
+  return y;
+}
+function egaliser(x, cible = 0.105) {
+  let s = 0, n = 0, pic = 1e-6;
+  for (const v of x) {
+    const a = Math.abs(v);
+    if (a > pic) pic = a;
+    if (a > 4e-3) {
+      s += v * v;
+      n++;
+    }
+  }
+  const g = Math.min(n ? cible / Math.sqrt(s / n) : 1, 0.92 / pic, 6);
+  for (let i = 0; i < x.length; i++) x[i] *= g;
+  return x;
+}
+function hauteurs(x, taux, bas = 55, haut = 380) {
+  const T = taux / DEC, n = Math.floor(x.length / DEC), y = new Float32Array(n);
+  let a = 0, b = 0;
+  const c = 1 - Math.exp(-2 * Math.PI * 1100 / taux);
+  for (let i = 0, k = 0; i < x.length && k < n; i++) {
+    a += c * (x[i] - a);
+    b += c * (a - b);
+    if (i % DEC === DEC - 1) y[k++] = b;
+  }
+  const pas = Math.round(T * 8e-3), W = Math.round(T * 0.032), l0 = Math.floor(T / haut), l1 = Math.ceil(T / bas), N = Math.max(0, Math.floor((n - W - l1) / pas)), f = new Float32Array(N), q = new Float32Array(N);
+  let max = 0;
+  const E = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    let s = 0;
+    for (let k = 0; k < W; k++) s += y[i * pas + k] ** 2;
+    E[i] = s;
+    max = Math.max(max, s);
+  }
+  let prec = 0;
+  for (let i = 0; i < N; i++) {
+    if (E[i] < max * 6e-4) {
+      prec = 0;
+      continue;
+    }
+    const o = i * pas;
+    let bl = 0, bv = 0;
+    const R = new Float32Array(l1 + 2);
+    let en = 0;
+    for (let k = 0; k < W; k++) en += y[o + l0 + k] ** 2;
+    for (let l = l0; l <= l1; l++) {
+      let s2 = 0;
+      for (let k = 0; k < W; k++) s2 += y[o + k] * y[o + k + l];
+      R[l] = s2 / Math.sqrt(E[i] * en + 1e-9);
+      en += y[o + l + W] ** 2 - y[o + l] ** 2;
+      const v = R[l] * (1 - 11e-4 * l) * (prec && Math.abs(Math.log2(l / prec)) < 0.3 ? 1.12 : 1);
+      if (v > bv) {
+        bv = v;
+        bl = l;
+      }
+    }
+    q[i] = R[bl];
+    if (R[bl] < 0.52) {
+      prec = 0;
+      continue;
+    }
+    const p = R[bl - 1], s = R[bl + 1] ?? 0, d = p - 2 * R[bl] + s;
+    const L = bl + (bl > l0 && bl < l1 && d ? 0.5 * (p - s) / d : 0);
+    f[i] = T / L;
+    prec = bl;
+  }
+  const g = f.slice();
+  for (let i = 2; i < N - 2; i++) {
+    const v = [f[i - 2], f[i - 1], f[i], f[i + 1], f[i + 2]].filter((z) => z > 0).sort((u, w) => u - w);
+    g[i] = !f[i] ? f[i - 1] && f[i + 1] ? (f[i - 1] + f[i + 1]) / 2 : 0 : v.length < 3 ? 0 : v[v.length >> 1];
+  }
+  return { f: g, pas: pas * DEC };
+}
+function analyser(brut, taux) {
+  const x = egaliser(rogner(brut, taux), 0.105), { f, pas } = hauteurs(x, taux), F = (i2) => f[Math.min(f.length - 1, Math.max(0, Math.round((i2 - taux * 0.016) / pas)))] || 0;
+  const n = x.length, z = new Float32Array(n);
+  let a = 0, b = 0;
+  const c = 1 - Math.exp(-2 * Math.PI * 700 / taux);
+  for (let i2 = 0; i2 < n; i2++) {
+    a += c * (x[i2] - a);
+    b += c * (a - b);
+    z[i2] = b;
+  }
+  let pos = 0, neg = 0;
+  for (let i2 = 0; i2 < n; i2++) if (z[i2] > 0) pos += z[i2] ** 3;
+  else neg -= z[i2] ** 3;
+  const sg = pos >= neg ? 1 : -1;
+  const R = [], G = [], fixe = Math.round(taux * 5e-3), sil = Math.round(taux * 0.01);
+  let i = 0;
+  const sommet = (d, e, vers) => {
+    let m = -1e9, k = Math.max(0, d);
+    for (let j = Math.max(0, d); j < Math.min(n, e); j++) {
+      const v = z[j] * sg * (1 - 0.35 * Math.abs(j - vers) / Math.max(1, e - d));
+      if (v > m) {
+        m = v;
+        k = j;
+      }
+    }
+    return k;
+  };
+  let suivi = false;
+  while (i < n) {
+    const h = F(i);
+    if (h) {
+      const P = taux / h;
+      const k = suivi ? sommet(Math.round(i - P * 0.18), Math.round(i + P * 0.18), i) : sommet(i, Math.round(i + P), i + P / 2);
+      if (R.length && k <= R[R.length - 1] + P * 0.35) {
+        i = R[R.length - 1] + Math.round(P);
+        suivi = true;
+        continue;
+      }
+      R.push(k);
+      G.push(1);
+      suivi = true;
+      i = k + Math.round(P);
+    } else {
+      let s = 0;
+      for (let k = i; k < Math.min(n, i + sil); k++) s += Math.abs(x[k]);
+      suivi = false;
+      if (!R.length || i > R[R.length - 1]) {
+        R.push(i);
+        G.push(s / sil < 35e-4 ? 2 : 0);
+      }
+      i += fixe;
+    }
+  }
+  const V = [...f].filter((v) => v > 0).sort((u, w) => u - w);
+  return { pcm: x, taux, reperes: Int32Array.from(R), genre: Uint8Array.from(G), f0: V[V.length >> 1] ?? 100 };
+}
+
+// src/voix/moteur/sources.ts
+var GRAVURE = 20306;
+function graver(p, ms) {
+  const n = p.reperes.length, g = n + 3 & ~3, b = new ArrayBuffer(24 + n * 4 + g + p.pcm.length * 2), v = new DataView(b);
+  v.setUint16(0, GRAVURE, true);
+  v.setUint32(4, p.taux, true);
+  v.setUint32(8, n, true);
+  v.setUint32(12, p.pcm.length, true);
+  v.setFloat32(16, p.f0, true);
+  v.setFloat32(20, ms, true);
+  new Int32Array(b, 24, n).set(p.reperes);
+  new Uint8Array(b, 24 + n * 4, n).set(p.genre);
+  const o = new Int16Array(b, 24 + n * 4 + g);
+  for (let i = 0; i < o.length; i++) o[i] = Math.max(-1, Math.min(1, p.pcm[i])) * 32767;
+  return new Uint8Array(b);
+}
+
+// src/voix/moteur/supertonic.ts
+var TTL = 50 * 256;
+var DP = 8 * 16;
+var BLOC = 512 * 6;
+var RETOURS = { "\u2013": "-", "\u2011": "-", "\u2014": "-", "\u201C": '"', "\u201D": '"', "\u2018": "'", "\u2019": "'", "\xAB": '"', "\xBB": '"', "\xB4": "'", "`": "'", "[": " ", "]": " ", "|": " ", "/": " ", "#": " ", "_": " ", "\u2192": " ", "\u2190": " " };
+function preparer(t, langue = "fr") {
+  let x = t.normalize("NFKD").replace(new RegExp("\\p{Extended_Pictographic}", "gu"), "").replace(/[–‑—“”‘’«»´`[\]|/#_→←]/g, (c) => RETOURS[c]).replace(/\s+([,.!?;:'])/g, "$1").replace(/(["'])\1+/g, "$1").replace(/"\s+/g, '"').replace(/\s+/g, " ").trim();
+  if (!/[.!?;:,'")…]$/.test(x)) x += ".";
+  return `<${langue}>${x}</${langue}>`;
+}
+function lireStyles(b) {
+  const n = new BigInt64Array(b.slice(0, 8))[0], f = new Float32Array(b.slice(48));
+  return Array.from({ length: Number(n) }, (_, i) => ({ ttl: f.slice(i * TTL, (i + 1) * TTL), dp: f.slice(Number(n) * TTL + i * DP, Number(n) * TTL + (i + 1) * DP) }));
+}
+function fondre(S, poids) {
+  const T = Object.values(poids).reduce((a, b) => a + b, 0) || 1, o = { ttl: new Float32Array(TTL), dp: new Float32Array(DP) };
+  for (const [i, p] of Object.entries(poids)) {
+    const s = S[+i];
+    if (!s) continue;
+    for (let k = 0; k < TTL; k++) o.ttl[k] += s.ttl[k] * p / T;
+    for (let k = 0; k < DP; k++) o.dp[k] += s.dp[k] * p / T;
+  }
+  return o;
+}
+
+// src/voix/signature/profils.ts
+var PROFILS = [
+  { id: "orion", nom: "ORION", resume: "Grave et pos\xE9, un soup\xE7on de machine. Sa voix \xE0 lui.", timbre: { 6: 0.45, 9: 0.35, 5: 0.2 }, c: { profondeur: 58, vitesse: 50, timbre: 58, chaleur: 55, resonance: 28, synthese: 24, expressivite: 56, espace: 26, fluidite: 55, pauses: 48 } },
+  { id: "stark", nom: "STARK", resume: "Profond, \xE9l\xE9gant, calme. L\u2019ironie tient dans les silences.", timbre: { 6: 0.65, 9: 0.35 }, c: { profondeur: 66, vitesse: 45, timbre: 62, chaleur: 62, resonance: 22, synthese: 12, expressivite: 50, espace: 22, fluidite: 50, pauses: 60 } },
+  { id: "tess", nom: "TESS", resume: "Fluide, vif, l\xE9g\xE8rement synth\xE9tique, tr\xE8s expressif.", timbre: { 7: 0.6, 9: 0.4 }, c: { profondeur: 48, vitesse: 56, timbre: 50, chaleur: 38, resonance: 40, synthese: 36, expressivite: 66, espace: 40, fluidite: 72, pauses: 38 } },
+  { id: "human", nom: "HUMAN", resume: "Aucun traitement. La r\xE9f\xE9rence, pour comparer.", timbre: { 6: 0.45, 9: 0.35, 5: 0.2 }, c: { profondeur: 50, vitesse: 50, timbre: 50, chaleur: 0, resonance: 0, synthese: 0, expressivite: 50, espace: 0, fluidite: 50, pauses: 50 } },
+  { id: "synthetic", nom: "SYNTHETIC", resume: "Franchement informatique, toujours intelligible.", timbre: { 9: 0.7, 6: 0.3 }, c: { profondeur: 54, vitesse: 52, timbre: 54, chaleur: 25, resonance: 55, synthese: 78, expressivite: 34, espace: 34, fluidite: 45, pauses: 45 } }
+];
+
+// server/voix.ts
 var NOMS = { "fr_FR-tom-medium": "Tom, voix masculine pos\xE9e", "fr_FR-upmc-medium": "Pierre (UPMC)", "fr_FR-gilles-low": "Gilles" };
+var FILS = 2;
 var Voix = class {
   constructor(dir, req, racine) {
     this.dir = dir;
@@ -40343,6 +40548,7 @@ var Voix = class {
       const p = path3.join(dir, d);
       const v = d.match(/^vits-piper-(.+)$/);
       if (v && fs2.existsSync(path3.join(p, v[1] + ".onnx"))) this.V.push({ id: v[1], nom: NOMS[v[1]] ?? v[1], dir: p });
+      if (/^sherpa-onnx-supertonic-3/.test(d) && fs2.existsSync(path3.join(p, "voice.bin")) && fs2.existsSync(path3.join(p, "vocoder.int8.onnx"))) this.sd = p;
       if (/^sherpa-onnx-whisper-/.test(d) && (!this.wd || /small/.test(d))) {
         this.whisper = true;
         this.wd = p;
@@ -40354,43 +40560,93 @@ var Voix = class {
   s = null;
   t = /* @__PURE__ */ new Map();
   r = null;
-  file = Promise.resolve();
+  fileV = Promise.resolve();
+  fileT = Promise.resolve();
   V = [];
   whisper = false;
   wd = "";
-  liste() {
-    return this.V.map(({ id, nom }) => ({ id, nom }));
+  sd = "";
+  timbres = [];
+  get signature() {
+    return !!this.sd;
   }
-  suite(f) {
-    const p = this.file.then(f, f);
-    this.file = p.catch(() => {
+  liste() {
+    return [...this.sd ? [{ id: "signature", nom: "Voix d\u2019Orion" }] : [], ...this.V.map(({ id, nom }) => ({ id, nom }))];
+  }
+  suite(q, f) {
+    const p = this[q].then(f, f);
+    this[q] = p.catch(() => {
     });
     return p;
   }
+  /** Ajoute au modèle les timbres d'Orion, calculés à partir des timbres libres fournis avec lui. */
+  styles() {
+    const b = fs2.readFileSync(path3.join(this.sd, "voice.bin")), S = lireStyles(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), base = S.map((_, i) => ({ [i]: 1 })), T = [...base, ...PROFILS.map((p) => p.timbre)].filter((t, i, L) => L.findIndex((x) => JSON.stringify(x) === JSON.stringify(t)) === i);
+    this.timbres = T.map((t) => JSON.stringify(t));
+    const X = T.map((t) => fondre(S, t)), f = path3.join(this.dir, "timbres-orion.bin"), e = Buffer.from(b.subarray(0, 48));
+    e.writeBigInt64LE(BigInt(X.length), 0);
+    e.writeBigInt64LE(BigInt(X.length), 24);
+    const o = Buffer.concat([e, ...X.map((x) => Buffer.from(x.ttl.buffer)), ...X.map((x) => Buffer.from(x.dp.buffer))]);
+    fs2.writeFileSync(f + ".part", o);
+    fs2.renameSync(f + ".part", f);
+    return f;
+  }
+  signatureMoteur() {
+    let t = this.t.get("signature");
+    if (!t) {
+      const d = (f) => path3.join(this.sd, f), voiceStyle = this.styles();
+      t = new this.s.OfflineTts({ model: { supertonic: { durationPredictor: d("duration_predictor.int8.onnx"), textEncoder: d("text_encoder.int8.onnx"), vectorEstimator: d("vector_estimator.int8.onnx"), vocoder: d("vocoder.int8.onnx"), ttsJson: d("tts.json"), unicodeIndexer: d("unicode_indexer.bin"), voiceStyle }, numThreads: FILS, provider: "cpu" }, maxNumSentences: 1 });
+      this.t.set("signature", t);
+    }
+    return t;
+  }
+  /** Une phrase, avec ses repères de lecture. `pas` : finesse du calcul (4 rapide, 8 lente). */
+  direSignature(texte, timbre, pas = 6, annule = () => false) {
+    return this.suite("fileV", async () => {
+      if (annule()) throw new Error("annul\xE9");
+      if (!this.sd) throw new Error("Voix d\u2019Orion absente");
+      const t = this.signatureMoteur(), t0 = performance.now(), sid = Math.max(this.timbres.indexOf(JSON.stringify(timbre)), 0) || this.timbres.indexOf(JSON.stringify(PROFILS[0].timbre));
+      const o = { text: preparer(texte).replace(/^<fr>|<\/fr>$/g, "").normalize("NFC"), enableExternalBuffer: false, generationConfig: { sid, speed: 1.05, numSteps: Math.min(10, Math.max(4, Math.round(+pas || 6))), extra: { lang: "fr" } } };
+      const a = t.generateAsync ? await t.generateAsync({ ...o, onProgress: () => !annule() }) : t.generate(o);
+      if (annule()) throw new Error("annul\xE9");
+      return graver(analyser(a.samples, a.sampleRate), performance.now() - t0);
+    });
+  }
   dire(texte, id) {
-    return this.suite(async () => {
+    return this.suite("fileV", async () => {
       const v = this.V.find((x) => x.id === id) ?? this.V[0];
       if (!v) throw new Error("Voix locale absente");
       let t = this.t.get(v.id);
       if (!t) {
-        t = new this.s.OfflineTts({ model: { vits: { model: path3.join(v.dir, v.id + ".onnx"), tokens: path3.join(v.dir, "tokens.txt"), dataDir: path3.join(v.dir, "espeak-ng-data"), noiseScale: 0.55, noiseScaleW: 0.7, lengthScale: 1.06 }, numThreads: 3, provider: "cpu" }, maxNumSentences: 2 });
+        t = new this.s.OfflineTts({ model: { vits: { model: path3.join(v.dir, v.id + ".onnx"), tokens: path3.join(v.dir, "tokens.txt"), dataDir: path3.join(v.dir, "espeak-ng-data"), noiseScale: 0.55, noiseScaleW: 0.7, lengthScale: 1.06 }, numThreads: FILS, provider: "cpu" }, maxNumSentences: 2 });
         this.t.set(v.id, t);
       }
       const a = t.generateAsync ? await t.generateAsync({ text: texte, sid: 0, speed: 1, enableExternalBuffer: false }) : t.generate({ text: texte, sid: 0, speed: 1, enableExternalBuffer: false });
       return wav(a.samples, a.sampleRate);
     });
   }
+  oreille() {
+    const f = (r) => path3.join(this.wd, fs2.readdirSync(this.wd).find((x) => r.test(x)));
+    return this.r ??= new this.s.OfflineRecognizer({ featConfig: { sampleRate: 16e3, featureDim: 80 }, modelConfig: { whisper: { encoder: f(/encoder\.int8\.onnx$/), decoder: f(/decoder\.int8\.onnx$/), language: "fr", task: "transcribe", tailPaddings: -1 }, tokens: f(/tokens\.txt$/), numThreads: 3, provider: "cpu" } });
+  }
+  /** Charge les modèles avant le premier mot : sans cela, la première phrase attendrait. */
+  echauffer(micro = false) {
+    if (this.sd) void this.direSignature("Bien.", PROFILS[0].timbre, 4).catch(() => {
+    });
+    if (micro && this.whisper) void this.suite("fileT", () => {
+      this.oreille();
+    });
+  }
   transcrire(pcm) {
-    return this.suite(() => {
+    return this.suite("fileT", async () => {
       if (!this.whisper) throw new Error("Transcription locale absente");
-      const f = (r) => path3.join(this.wd, fs2.readdirSync(this.wd).find((x2) => r.test(x2)));
-      this.r ??= new this.s.OfflineRecognizer({ featConfig: { sampleRate: 16e3, featureDim: 80 }, modelConfig: { whisper: { encoder: f(/encoder\.int8\.onnx$/), decoder: f(/decoder\.int8\.onnx$/), language: "fr", task: "transcribe", tailPaddings: -1 }, tokens: f(/tokens\.txt$/), numThreads: 3, provider: "cpu" } });
-      const n = pcm.length >> 1, x = new Float32Array(n);
+      const R = this.oreille(), n = pcm.length >> 1, x = new Float32Array(n);
       for (let i = 0; i < n; i++) x[i] = pcm.readInt16LE(i * 2) / 32768;
-      const st = this.r.createStream();
+      const st = R.createStream();
       st.acceptWaveform({ sampleRate: 16e3, samples: x });
-      this.r.decode(st);
-      return String(this.r.getResult(st).text ?? "").trim();
+      if (R.decodeAsync) await R.decodeAsync(st);
+      else R.decode(st);
+      return String(R.getResult(st).text ?? "").trim();
     });
   }
 };
@@ -40631,9 +40887,18 @@ var srv = http.createServer(async (q, r) => {
       if (p === "/api/ia" && M === "POST") return await ia(q, r);
       if (p === "/api/voix" && M === "POST") {
         const b = JSON.parse((await corps(q, 1e5)).toString());
+        if (b.voix === "signature") {
+          const x = await voix.direSignature(String(b.texte).slice(0, 900), b.timbre, b.pas, () => r.destroyed);
+          r.writeHead(200, { "content-type": "application/octet-stream" });
+          return r.end(x);
+        }
         const w = await voix.dire(String(b.texte).slice(0, 4e3), String(b.voix));
         r.writeHead(200, { "content-type": "audio/wav" });
         return r.end(w);
+      }
+      if (p === "/api/voix/echauffer" && M === "POST") {
+        voix.echauffer(u.searchParams.has("micro"));
+        return json(r, { ok: true });
       }
       if (p === "/api/transcrire" && M === "POST") return json(r, { texte: await voix.transcrire(await corps(q, 8e6)) });
       return json(r, { erreur: "Introuvable" }, 404);

@@ -2,6 +2,12 @@
 
 Fichier de reprise : lire ceci d'abord, puis `README.md`. Branche `orion`, dossier `orion/`. L'ancien projet, à la racine du dépôt, n'a pas été modifié.
 
+## Version 2.1 : la voix (30 décembre 2026)
+
+Voix originale, cinq profils, laboratoire vocal, conversation avec interruption. Tout est dans `docs/VOIX.md`. Vérifié : `tests/voix.test.ts`, `tests/voix-navigateur.mjs`, `tests/voix-serveur.mjs`, `tests/voix-conversation.mjs` (son réel dans le micro).
+
+**Pas encore vérifié** : écoute humaine, MacBook, écho d'un vrai haut-parleur dans un vrai micro, vraie dictée de claude.ai.
+
 ## Version 2 : application installable et SPARK (30 décembre 2026)
 
 Édition en ligne (`nuage/`, `src/donnees/{nuage,session}.ts`, `src/ui/{acces,esprit}.tsx`, `src/cerveau/esprit.ts`) et moteur de personnalité (`spark/`, voir `docs/SPARK.md`).

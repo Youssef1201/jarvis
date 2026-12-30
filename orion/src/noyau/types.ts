@@ -33,5 +33,5 @@ export type Action = { t?: number } & (
   | { a: 'reinitialiser' }
 );
 export type Angle = 'avant' | 'arriere' | 'droite' | 'gauche' | 'lateral' | 'medial' | 'haut' | 'bas' | 'trois-quarts';
-export interface Etape { dire: string; actions: Action[]; /** Intention de jeu, suivie par la voix (SPARK). */ ton?: string; source?: { doc: string; page: number }[] }
+export interface Etape { dire: string; actions: Action[]; /** Intention de jeu, suivie par la voix (SPARK). */ ton?: string; /** Nuances d'interprétation, facultatives. */ jeu?: { rythme?: number; energie?: number; intensite?: number; ironie?: number; pause?: number }; source?: { doc: string; page: number }[] }
 export interface Lecon { id: string; titre: string; matiere: string; etapes: Etape[]; suites?: string[]; duree?: string; simplifications?: string[] }

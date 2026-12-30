@@ -14,6 +14,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node tools/build-server.mjs",
     "voix": "node tools/installer-voix.mjs",
+    "voix-navigateur": "node tools/voix-navigateur.mjs",
     "test": "vitest run",
     "e2e": "node tests/e2e.mjs && node tests/application.mjs",
     "bundle-server": "node tools/build-server.mjs",
@@ -37,6 +38,7 @@
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "meshoptimizer": "^1.3.0",
+    "onnxruntime-web": "^1.29.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

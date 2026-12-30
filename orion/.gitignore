@@ -10,3 +10,4 @@ essai.html
 *.orion
 .dev.vars
 .wrangler/
+dist/voix/

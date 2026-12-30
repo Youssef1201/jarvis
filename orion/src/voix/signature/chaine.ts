@@ -1,0 +1,25 @@
+import type { Curseurs } from './profils';
+/**
+ * Chaîne acoustique : ce qui fait la signature d'Orion après la synthèse. Tout est en parallèle ou
+ * en touches légères, pour que la consonne passe toujours en premier. À zéro, la chaîne est neutre.
+ */
+export interface Chaine { entree: AudioNode; sortie: AudioNode; analyse: AnalyserNode; regler(c: Curseurs, vite?: boolean): void }
+function reponse(ctx: BaseAudioContext, duree: number, chute: number, g: number) { const n = Math.round(ctx.sampleRate * duree), b = ctx.createBuffer(2, n, ctx.sampleRate); let x = g; const r = () => { x = x * 16807 % 2147483647; return x / 1073741823.5 - 1; }; for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let l = 0; for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate; l += .35 * (r() - l); d[i] = l * Math.exp(-t / chute) * Math.min(1, t / .004); } for (const [ms, a] of c ? [[11, .5], [23, .32]] : [[7, .55], [19, .36]]) d[Math.round(ctx.sampleRate * ms / 1000)] += a; } return b; }
+const courbe = (k: number) => { const c = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; c[i] = (Math.tanh(k * x + .18) - Math.tanh(.18)) / k; } return c; };
+export function chaine(ctx: BaseAudioContext): Chaine {
+  const G = (v = 1) => { const g = ctx.createGain(); g.gain.value = v; return g; }, F = (type: BiquadFilterType, f: number, q = .7, g = 0) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = g; return b; };
+  const entree = G(), hp = F('highpass', 58, .7), corps = F('lowshelf', 165), boue = F('peaking', 310, 1), presence = F('peaking', 3100, .9), air = F('highshelf', 8200); entree.connect(hp).connect(corps).connect(boue).connect(presence).connect(air);
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -21; comp.ratio.value = 2.4; comp.knee.value = 12; comp.attack.value = .006; comp.release.value = .14; air.connect(comp); const sec = G(), mixe = G(); comp.connect(sec).connect(mixe);
+  // Chaleur : harmoniques paires du bas du spectre, ajoutées sous la voix.
+  const lp = F('lowpass', 1400), sat = ctx.createWaveShaper(); sat.curve = courbe(2.6); sat.oversample = '2x'; const gc = G(0); comp.connect(lp).connect(sat).connect(gc).connect(mixe);
+  // Résonance numérique : deux peignes très courts et accordés, bande moyenne seulement.
+  const br = F('bandpass', 1500, .5), gr = G(0); comp.connect(br); for (const [d, r, p] of [[.0041, .5, -.35], [.0057, .46, .35]]) { const D = ctx.createDelay(.05), R = G(r), A = F('lowpass', 3600), P = ctx.createStereoPanner(); D.delayTime.value = Math.max(d, 128 / ctx.sampleRate); P.pan.value = p; br.connect(D).connect(A).connect(R).connect(D); A.connect(P).connect(gr); } gr.connect(mixe);
+  // Synthèse : double légèrement désaccordé + modulation en anneau lointaine, au-dessus de 400 Hz.
+  const bs = F('highpass', 420), gs = G(0), ga = G(0); comp.connect(bs); const osc: OscillatorNode[] = []; for (const [d, f, a, p] of [[.0128, .23, .0009, -.6], [.0171, .31, .0011, .6]]) { const D = ctx.createDelay(.06), o = ctx.createOscillator(), g = G(a), P = ctx.createStereoPanner(); D.delayTime.value = d; o.frequency.value = f; P.pan.value = p; o.connect(g).connect(D.delayTime); bs.connect(D).connect(P).connect(gs); osc.push(o); } const am = G(0), oa = ctx.createOscillator(); oa.frequency.value = 62; oa.connect(am.gain); bs.connect(am).connect(ga); osc.push(oa); gs.connect(mixe); ga.connect(mixe); osc.forEach(o => o.start());
+  // Espace : réverbération très courte, hors des graves, plus un léger retard.
+  const pre = ctx.createDelay(.1), he = F('highpass', 280), le = F('lowpass', 5200), cv = ctx.createConvolver(), ge = G(0); pre.delayTime.value = .012; cv.normalize = true; cv.buffer = reponse(ctx, .55, .11, 20011); comp.connect(pre).connect(he).connect(le).connect(cv).connect(ge).connect(mixe);
+  const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -4; lim.ratio.value = 16; lim.knee.value = 3; lim.attack.value = .002; lim.release.value = .08; const sortie = G(), analyse = ctx.createAnalyser(); analyse.fftSize = 512; mixe.connect(lim).connect(sortie); lim.connect(analyse);
+  const regler = (c: Curseurs, vite = false) => { const t = ctx.currentTime, k = vite ? 0 : .04, S = (p: AudioParam, v: number) => { if (vite) { p.cancelScheduledValues(t); p.value = v; } else p.setTargetAtTime(v, t, k); }; const neutre = !c.chaleur && !c.resonance && !c.synthese && !c.espace, ch = c.chaleur / 100, re = c.resonance / 100, sy = c.synthese / 100, es = c.espace / 100, pr = Math.max(0, c.profondeur - 50) / 50;
+    S(corps.gain, neutre ? 0 : 1.2 * pr + 2.2 * ch); S(boue.gain, neutre ? 0 : -1.4 - 1.3 * ch - pr); S(presence.gain, neutre ? 0 : 1.8 + 1.4 * pr + .8 * ch); S(air.gain, neutre ? 0 : 1.2 - 1.6 * ch + 1.2 * sy); S(comp.ratio, neutre ? 1.4 : 2.4 + .8 * sy); S(gc.gain, .34 * ch); S(gr.gain, .3 * re * re + .08 * re); S(gs.gain, .42 * sy ** 1.5); S(ga.gain, .5 * sy * sy); S(ge.gain, .55 * es * es + .12 * es); S(sec.gain, 1 - .1 * sy); };
+  return { entree, sortie, analyse, regler };
+}

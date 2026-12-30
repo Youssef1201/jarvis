@@ -34,6 +34,7 @@ three.js (MIT), Preact et signals (MIT), JSZip (MIT/GPL), PDF.js (Apache-2.0), m
 Electron (MIT) et Chromium (BSD et autres, voir le fichier livré avec Electron).
 
 ## Voix locales facultatives (non incluses, téléchargées depuis les Réglages ou par `npm run voix`)
-- Synthèse : Piper `fr_FR-tom-medium`, `fr_FR-upmc-medium` ; exécution par sherpa-onnx (Apache-2.0). Le corpus « tom » est distribué sous AGPLv3 : usage personnel.
+- Voix d'Orion : Supertonic 3 (Supertone Inc.), code MIT, poids OpenRAIL-M (restrictions d'usage à transmettre avec le modèle). Exécution par sherpa-onnx (Apache-2.0) sur Mac, ONNX Runtime Web (MIT) dans le navigateur. Notice complète : `docs/licence-voix.txt`, jointe à la voix du navigateur.
+- Voix facultatives (`--tom`, `--upmc`) : Piper `fr_FR-tom-medium` (corpus sous AGPLv3 : usage personnel), `fr_FR-upmc-medium` (CC BY-SA 4.0).
 - La conversion texte vers phonèmes utilise espeak-ng (GPLv3), inclus dans le paquet sherpa-onnx téléchargé.
 - Reconnaissance : Whisper (MIT).

@@ -12,7 +12,7 @@ Trois éditions, un seul code. L'édition en ligne est celle à installer ; les 
 |---|---|---|---|
 | Lancement | icône sur l'écran d'accueil et dans le Dock | Orion dans le Launchpad | ouvrir la page |
 | Cerveau IA | clé API Anthropic sur ton serveur, plafond bloquant (5 $ par défaut) | clé API Anthropic sur le Mac, même plafond | ton abonnement Claude, sans facture en plus |
-| Voix | voix de l'appareil, jouée par SPARK | voix d'homme française neuronale, hors ligne | voix de claude.ai |
+| Voix | voix d'Orion si elle est jointe à l'édition, sinon celle de l'appareil | voix d'Orion, hors ligne | voix d'Orion (à installer une fois), sinon celle de claude.ai |
 | Micro | Whisper sur ton serveur, conversation mains libres | Whisper, hors ligne | dictée claude.ai |
 | Mot « Orion » | non | oui, facultatif | non |
 | Sujets scannés | oui, lus sur l'appareil | oui, lus sur le Mac | non |
@@ -29,7 +29,7 @@ curl -fsSL https://raw.githubusercontent.com/Youssef1201/jarvis/orion/orion/inst
 
 Elle télécharge le moteur Electron officiel (120 Mo, empreinte vérifiée), assemble `Orion.app`, la signe localement et la place dans Applications. La relancer met Orion à jour sans toucher aux données. Si un pack `Mes-cours….orion` est dans Téléchargements, il est ouvert au passage.
 
-- **Voix d'homme et micro hors ligne** (facultatif) : Réglages, bouton d'installation (300 ou 730 Mo).
+- **Voix d'Orion et micro hors ligne** (facultatif) : Réglages, bouton d'installation (350 ou 790 Mo). Détails : `docs/VOIX.md`.
 - **Désinstaller** : mettre `Orion.app` à la corbeille. Les données restent dans `~/Library/Application Support/Orion`.
 - **Sans application** : avec Node.js 22.13 ou plus récent, `npm start` puis http://localhost:4173, ou `orion.command`.
 

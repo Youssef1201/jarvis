@@ -2,6 +2,7 @@ import type { Action, Angle, Etape, Sys } from '../noyau/types';
 import { SYSTEMES } from '../noyau/types';
 import { MOUVEMENTS } from '../moteur/membres';
 import { SCENES } from '../scenes/registre';
+import { lireJeu } from '../../spark';
 const ANGLES: Angle[] = ['avant', 'arriere', 'droite', 'gauche', 'lateral', 'medial', 'haut', 'bas', 'trois-quarts']; const A = (x: unknown) => (Array.isArray(x) ? x : x === undefined || x === null ? [] : [x]).filter(s => typeof s === 'string' && s.length < 160).slice(0, 24) as string[]; const n01 = (x: unknown, d: number) => Number.isFinite(+(x as number)) && x !== null && x !== '' ? Math.min(1, Math.max(0, +(x as number))) : d; const ang = (x: unknown) => ANGLES.find(a => a === String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
 /** Filtre strict : toute action hors vocabulaire est rejetée, jamais exécutée. */
 export function validerAction(x: any): Action | null {
@@ -17,6 +18,6 @@ export function validerAction(x: any): Action | null {
     case 'couche': return Object.hasOwn(SYSTEMES, x.systeme) ? o({ a: 'couche', systeme: x.systeme as Sys, opacite: n01(x.opacite, 1) }) : null; case 'rotation': return o({ a: 'rotation', actif: !!x.actif }); case 'reinitialiser': return o({ a: 'reinitialiser' });
   } return null;
 }
-export function validerEtape(x: any): Etape | null { if (!x || typeof x.dire !== 'string' || !x.dire.trim()) return null; return { dire: x.dire.trim().slice(0, 1200), ...(typeof x.ton === 'string' ? { ton: x.ton.slice(0, 20) } : {}), actions: (Array.isArray(x.actions) ? x.actions : []).map(validerAction).filter((a: Action | null): a is Action => !!a).slice(0, 10), source: Array.isArray(x.source) ? x.source.filter((s: any) => typeof s?.doc === 'string').map((s: any) => ({ doc: s.doc, page: +s.page || 0 })).slice(0, 4) : undefined }; }
+export function validerEtape(x: any): Etape | null { if (!x || typeof x.dire !== 'string' || !x.dire.trim()) return null; return { dire: x.dire.trim().slice(0, 1200), ...(typeof x.ton === 'string' ? { ton: x.ton.slice(0, 20) } : {}), ...(lireJeu(x.jeu) ? { jeu: lireJeu(x.jeu) } : {}), actions: (Array.isArray(x.actions) ? x.actions : []).map(validerAction).filter((a: Action | null): a is Action => !!a).slice(0, 10), source: Array.isArray(x.source) ? x.source.filter((s: any) => typeof s?.doc === 'string').map((s: any) => ({ doc: s.doc, page: +s.page || 0 })).slice(0, 4) : undefined }; }
 /** Lecture au fil de l'eau : une ligne JSON complète = une étape prête à jouer. */
 export class LecteurJSONL { private pos = 0; constructor(private sur: (o: any) => void) {} lire(tout: string, fin = false) { for (;;) { const i = tout.indexOf('\n', this.pos); if (i < 0) break; this.ligne(tout.slice(this.pos, i)); this.pos = i + 1; } if (fin && this.pos < tout.length) { this.ligne(tout.slice(this.pos)); this.pos = tout.length; } } private ligne(l: string) { l = l.trim().replace(/^```\w*|```$/g, '').replace(/,$/, ''); if (!l.startsWith('{')) return; try { this.sur(JSON.parse(l)); } catch { /* ligne tronquée : ignorée */ } } }

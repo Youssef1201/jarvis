@@ -1,3 +1,4 @@
 export * from './types'; export { fusionner } from './fusion'; export * from './spark'; export * from './actions'; export * from './cercle';
-export { profil, profils, enregistrer, traitsEffectifs } from './profils'; export { diriger, sansMarques, TONS, type Segment } from './direction'; export { lireSpontane, demandeSpontanee, identite, situation } from './consigne';
+export { profil, profils, enregistrer, traitsEffectifs } from './profils'; export { diriger, lireJeu, sansMarques, TONS, type Jeu, type Segment } from './direction'; export { lireSpontane, demandeSpontanee, identite, situation } from './consigne';
 export { MECANISMES, matiereRecente } from './humour'; export { GENRES } from './curiosite'; export { decrire as decrireHumeur } from './humeur'; export { lireRegistre, heureCalme } from './contexte'; export { graine as aleaGraine, definirFuseau, heureDe, JOUR, HEURE, type Alea } from './alea'; export { memorisable, quand, enLigne } from './memoire'; export { relationNeuve, lireReaction } from './relation';
+export { mesure, tics, type Echange } from './naturel';
