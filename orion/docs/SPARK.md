@@ -41,7 +41,7 @@ SPARK décide **s'il** faut parler, **de quoi**, **sur quel ton** et avec **quel
 ```ts
 import { Spark } from './spark';
 const s = new Spark({ profil: 'proximus', support });          // support : lire et écrire l'état et les souvenirs
-s.emettre({ type: 'reprise', date: Date.now(), sujet: '…' });  // un fait observé, jamais inventé
+s.emettre({ type: 'repousse', sujet: '…', n: 3 });               // un fait observé, jamais inventé
 const intention = s.echeance();                                // null la plupart du temps
 if (intention) await modele(s.identite(), s.demande(intention));
 ```
