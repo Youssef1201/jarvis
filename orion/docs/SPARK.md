@@ -49,3 +49,9 @@ if (intention) await modele(s.identite(), s.demande(intention));
 ## Ce que tu contrôles
 
 Panneau « Esprit » : dosages, silence, heures calmes, tutoiement, appellation ; souvenirs à lire, modifier, mettre de côté, supprimer ; journal de ce qu'il a dit et fait ; remise à zéro.
+
+## Banc d'essai (panneau Esprit, onglet Essai)
+
+`src/cerveau/essai.ts` fait tourner le même moteur sur une copie de l'état et des souvenirs : huit situations simulées et annoncées comme telles, une vraie publication, un échange entre assistants. Rien de ce qui s'y passe n'entre dans la mémoire. Chaque carte montre le contexte retenu, l'humeur simulée, le sujet choisi, les faits fournis, quarante tirages de la même situation et le texte exact envoyé au modèle.
+
+Sur claude.ai, aucun appel ne part avant un premier geste, parce que Claude demande alors l'accord. Les initiatives suivantes sont libres tant que la page est ouverte. Une publication n'est montrée que si son adresse figure parmi les sources que la recherche a réellement consultées.

@@ -4,7 +4,7 @@ import { type Decouverte, faitsDe } from '../../nuage/decouvertes';
 import { depot, edition, nouvelId, type Doc } from '../donnees/depot';
 import { creerCarte } from '../donnees/maitrise';
 import { surFait } from '../noyau/faits';
-import { demander, ErreurIA, etatIA } from './ia';
+import { accordDonne, demander, ErreurIA, etatIA } from './ia';
 /**
  * Branche SPARK sur l'application : état et souvenirs dans le dépôt, événements réels des écrans,
  * actions exécutables, prises de parole. Une seule minuterie, éteinte dès que la page est cachée.
@@ -57,18 +57,21 @@ export const coupe = (sujet: string, reste: string) => { if (sp && reste.length 
 export function repondu(bon: boolean) { const p = prise.value; if (!p || !sp) return; prise.value = null; offre.value = null; sp.accueil(p.i.id, bon); if (!bon) sp.regler({ occupeJusqua: Date.now() + 1.5 * HEURE }); programmer(); }
 
 // ───────── Prendre la parole
-async function parler(i: Intention) {
+async function parler(i: Intention, voulu = false) {
   if (!sp || pense.value) return; if (!etatIA.value.dispo || h.occupe() || !ici()) { sp.tue(i); return programmer(); } pense.value = true; const ab = abandon = new AbortController(); let x: ReturnType<typeof lireSpontane> = null;
-  try { x = lireSpontane(await demander({ systeme: sp.identite(), tours: [{ role: 'user', content: sp.demande(i) }], maxJetons: 1200, spontane: true, signal: ab.signal })); } catch (e) { if ((e as ErreurIA).code === 'plafond') sp.regler({ occupeJusqua: Date.now() + 12 * HEURE }); } finally { pense.value = false; }
-  if (!x || ab.signal.aborted || h.occupe() || !ici()) { sp.tue(i); return programmer(); } const t = sansMarques(x.dire); sp.dite(i, t); montrer({ i, texte: x.dire, ton: x.ton }); h.noter(t); programmer();
+  try { x = lireSpontane(await demander({ systeme: sp.identite(), tours: [{ role: 'user', content: sp.demande(i) }], maxJetons: 1200, spontane: true, signal: ab.signal })); } catch (e) { if ((e as ErreurIA).code === 'plafond') sp.regler({ occupeJusqua: Date.now() + 12 * HEURE }); if (voulu && !ab.signal.aborted) h.dire((e as Error).message); sp.tue(i); return programmer(); } finally { pense.value = false; }
+  if (!x || ab.signal.aborted || h.occupe() || !ici()) { if (voulu && !x) h.dire('Il n’a rien trouvé de naturel à dire. Redemande-lui.'); sp.tue(i); return programmer(); } const t = sansMarques(x.dire); sp.dite(i, t); montrer({ i, texte: x.dire, ton: x.ton }); h.noter(t); programmer();
 }
 function montrer(p: Prise) { prise.value = p; h.jouer(p.texte, p.ton); if (p.i.action) void traiter(p.i.action, true); }
+/** Sur claude.ai, la première rencontre attend un geste : c'est lui qui déclenche la demande d'accord. */
+export const aRencontrer = () => !!sp && etatIA.value.dispo && !accordDonne() && !sp.etat.relation.echanges && !sp.etat.traces.length;
+export async function faireConnaissance() { const i = sp?.rencontre(['il vient de t’ouvrir pour la première fois et t’a demandé de commencer']) ?? sp?.impulsion(); if (i) await parler(i, true); }
 /** On lui demande à quoi il pense : même moteur, sans attendre l'échéance. */
-export async function provoquer() { if (!sp || pense.value) return; if (innerWidth < 900) h.panneau(''); const i = sp.impulsion(); if (i) await parler(i); else h.dire('Rien ne lui vient pour l’instant.'); }
+export async function provoquer() { if (!sp || pense.value) return; if (innerWidth < 900) h.panneau(''); const i = sp.impulsion(); if (i) await parler(i, true); else h.dire('Rien ne lui vient pour l’instant.'); }
 /** L'unique minuterie. Page cachée : elle s'éteint, et c'est le serveur en ligne qui veille, s'il existe. */
 export function programmer() { clearTimeout(minuterie); if (!sp || !ici() || !sp.reglages.actif) return; const n = sp.planifier(); minuterie = window.setTimeout(echoir, Math.max(2e4, n - Date.now())); }
 async function echoir() {
-  if (!sp || !ici()) return; situer(); if (h.occupe() || !etatIA.value.dispo || sp.frein()) return programmer(); const d = await decouvrir(); const i = d ?? sp.echeance(); if (i) return parler(i); await bavarder(); programmer();
+  if (!sp || !ici()) return; situer(); if (h.occupe() || !etatIA.value.dispo || !accordDonne() || sp.frein()) return programmer(); const d = await decouvrir(); const i = d ?? sp.echeance(); if (i) return parler(i); await bavarder(); programmer();
 }
 /** Une publication réelle, au plus une fois toutes les vingt heures, choisie dans ses centres d'intérêt. */
 async function decouvrir(force?: string): Promise<Intention | null> { if (!sp || edition.v !== 'nuage' && edition.v !== 'local') return null; const J = sp.etat.journal.filter(e => e.type === 'decouverte'), der = J.at(-1); if (!force && (der && Date.now() - der.date < 20 * HEURE || Math.random() > .4)) return null; const I = Object.entries(sp.etat.relation.interets).sort((a, b) => b[1] - a[1]).slice(0, 5), k = force ?? I[Math.floor(Math.random() * I.length)]?.[0]; if (!k) return null; const r = await fetch('/api/decouvertes?q=' + encodeURIComponent(k), { headers: { 'x-orion': '1' } }).then(r => r.ok ? r.json() : null, () => null) as { liste: Decouverte[] } | null; const vus = new Set(J.map(e => e.ref)), d = r?.liste.find(x => !vus.has(x.ref)); if (!d) return null; depot.ecrire('carnet', { id: 'd-' + d.ref, date: Date.now(), genre: 'decouverte', sujet: k, article: d } as Page); return sp.emettre({ type: 'decouverte', sujet: k, ref: d.ref, faits: faitsDe(d) }); }
@@ -79,18 +82,18 @@ export const segments = (texte: string, ton?: string, qui?: string) => qui && qu
 // ───────── Rappels
 export function armerRappels() { clearTimeout(minRappel); if (!ici()) return; const L = depot.tous<Rappel>('rappels').filter(r => r.etat === 'attente').sort((a, b) => a.quand - b.quand)[0]; if (!L) return; const d = L.quand - Date.now(); if (d > 0) { minRappel = window.setTimeout(armerRappels, Math.min(d + 50, 36e5)); return; } depot.ecrire('rappels', { ...L, etat: 'envoye' }); sonner(L.id); minRappel = window.setTimeout(armerRappels, 4000); }
 export function sonner(id: string) { const r = depot.lire<Rappel>('rappels', id); if (r && r.etat !== 'fait') rappelDu.value = r; }
-export function reglerRappel(r: Rappel, minutes: number | null) { rappelDu.value = null; if (minutes === null) { depot.ecrire('rappels', { ...r, etat: 'fait' }); return; } const n = (r.n ?? 0) + 1; depot.ecrire('rappels', { ...r, etat: 'attente', quand: Date.now() + minutes * 6e4, n }); armerRappels(); const i = sp?.emettre({ type: 'repousse', sujet: r.texte, n }); if (i) setTimeout(() => void parler(i), 1200); }
+export function reglerRappel(r: Rappel, minutes: number | null) { rappelDu.value = null; if (minutes === null) { depot.ecrire('rappels', { ...r, etat: 'fait' }); return; } const n = (r.n ?? 0) + 1; depot.ecrire('rappels', { ...r, etat: 'attente', quand: Date.now() + minutes * 6e4, n }); armerRappels(); const i = sp?.emettre({ type: 'repousse', sujet: r.texte, n }); if (i && accordDonne()) setTimeout(() => void parler(i), 1200); }
 
 // ───────── Mise en route
 export function naitre(hote: Hote, ia: Promise<unknown>) {
   h = hote; sp = new Spark({ profil: 'orion', support, actions: actions() }); if (!depot.lire('spark', ID_ETAT)) { const a = depot.reglage<Partial<Reglages> | null>('spark', null); if (a) sp.regler(a); }
   const voir = (c: string) => { if (c === 'rappels') armerRappels(); if (c === 'souvenirs' || c === 'carnet') revEsprit.value++; if (c !== 'spark' || !sp) return; const x = depot.lire<EtatSpark & Doc>('spark', ID_ETAT); if (x) { courant = sale && courant ? fusionner(courant, x) : x; sp.recharger(); revEsprit.value++; const d = prise.value && sp.etat.traces.find(t => t.id === prise.value!.i.id); if (d && d.issue !== 'attente') prise.value = null; } else { courant = null; sp.recharger(); } }; const av = depot.surIntegre; depot.surIntegre = c => { av?.(c); voir(c); };
-  surFait(f => { if (!sp) return; situer(); const i = sp.emettre(f); if (i) { const d = Date.now(); const essai = () => { if (Date.now() - d > 9e4) return sp!.tue(i); if (h.occupe()) setTimeout(essai, 2500); else void parler(i); }; setTimeout(essai, 1800); } });
+  surFait(f => { if (!sp) return; situer(); const i = sp.emettre(f); if (i && accordDonne()) { const d = Date.now(); const essai = () => { if (Date.now() - d > 9e4) return sp!.tue(i); if (h.occupe()) setTimeout(essai, 2500); else void parler(i); }; setTimeout(essai, 1800); } });
   document.addEventListener('visibilitychange', () => { if (ici()) { armerRappels(); setTimeout(programmer, 1500); } else { clearTimeout(minuterie); clearTimeout(minRappel); if (sale) poserEtat(); } }); addEventListener('pagehide', () => { if (sale) poserEtat(); });
   armerRappels(); sp.entretenir(); ouvrirLien(location.search); void ia.catch(() => {}).then(() => { if (!prise.value) saluer(); programmer(); }); return sp;
 }
 /** À l'ouverture, Orion peut réagir au temps écoulé ; à la toute première, il cherche à savoir à qui il parle. */
-function saluer() { if (!sp) return; const n = depot.tous('programme').length; const i = sp.rencontre([n ? `son programme de ${n} cours est déjà importé` : 'aucun cours importé pour l’instant']) ?? sp.emettre({ type: 'ouverture' }); if (i) setTimeout(() => void parler(i), 2600); }
+function saluer() { if (!sp || !accordDonne()) return; const n = depot.tous('programme').length; const i = sp.rencontre([n ? `son programme de ${n} cours est déjà importé` : 'aucun cours importé pour l’instant']) ?? sp.emettre({ type: 'ouverture' }); if (i) setTimeout(() => void parler(i), 2600); }
 /** Une notification touchée ramène à la phrase exacte qui l'a motivée, ou au rappel. */
 export function ouvrirLien(u: string) { const p = new URLSearchParams(u), s = p.get('spark'), r = p.get('rappel'), v = p.get('panneau'); if (r) sonner(r); if (v && Object.hasOwn(PANS, v)) h.panneau(v); if (s && sp) { const t = sp.etat.traces.find(x => x.id === s); if (t?.texte) { sp.accueil(s, true); const i: Intention = { id: t.id, forme: t.forme, sujet: t.sujet, matiere: [], ton: 'complice', trait: 'initiative', refs: [], date: t.date, pourquoi: '', score: 1 }; prise.value = { i, texte: t.texte, ton: 'complice' }; h.jouer(t.texte, 'complice'); } } if (u && location.search) history.replaceState(null, '', location.pathname); }
 const situer = () => { if (sp) sp.activite = bloc.value ? 'bloc' : h.activite(); }; export function modeBloc(on: boolean) { bloc.value = on; situer(); if (on) { prise.value = offre.value = null; abandon?.abort(); } programmer(); }

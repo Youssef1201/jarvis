@@ -6,6 +6,8 @@ interface Lecture { stop(): void; pause(): void; reprendre(): void; vitesse(v: n
 export interface Voix { id: string; nom: string; moteur: Moteur }
 const LENT = 14.2; // caractères par seconde à vitesse 1
 const HOMMES = /thomas|jacques|nicolas|daniel|paul|henri|claude|guillaume|r[ée]my|eddy|reed|rocko|grandpa|male\b|homme/i, FEMMES = /am[ée]lie|audrey|marie|aurelie|aur[ée]lie|denise|eloise|vivienne|hortense|julie|sandy|shelley|flo|grandma|google fran/i;
+/** Sur claude.ai, chaque assistant a sa voix. */
+const VOIX_DE: Record<string, string> = { jarvis: 'glassy', proximus: 'buttery' };
 /** Parole : une phrase à la fois, progression 0→1 (pour synchroniser l'image), interruption immédiate. */
 export class Parole {
   vitesse = 1; volume = 1; private cur: Lecture | null = null; private n = 0; tts: any = null; niveau = 0; surErreur?: (m: string) => void; private echecs = 0; private ctx?: AudioContext; private an?: AnalyserNode;
@@ -19,7 +21,7 @@ export class Parole {
   parler(texte: string, o: { progres?: (f: number) => void; ton?: string; qui?: string } = {}): Promise<'fini' | 'coupe'> {
     this.stop(); const n = ++this.n, S = this.segments(texte, o.ton, o.qui); const v = this.effective(); return new Promise(ok => { let clos = false; const fin = (r: 'fini' | 'coupe') => { if (clos) return; clos = true; if (this.n === n) { this.cur = null; this.niveau = 0; } if (r === 'fini') o.progres?.(1); ok(r); }; const vivant = () => !clos && this.n === n; const p = (f: number) => { if (vivant()) { o.progres?.(Math.min(.999, f)); } };
       const repli = (m?: string) => { if (!vivant()) return; if (m) this.surErreur?.(m); this.cur = this.muet(S, p, fin); };
-      if (v.moteur === 'claude') this.cur = this.claude(S, v.id.slice(7), p, fin, repli); else if (v.moteur === 'locale') this.cur = this.locale(S, v.id.slice(7), p, fin, repli); else if (v.moteur === 'navigateur') this.cur = this.navigateur(S, v.id.slice(4), p, fin, repli); else this.cur = this.muet(S, p, fin); });
+      if (v.moteur === 'claude') this.cur = this.claude(S, VOIX_DE[o.qui ?? ''] ?? v.id.slice(7), p, fin, repli); else if (v.moteur === 'locale') this.cur = this.locale(S, v.id.slice(7), p, fin, repli); else if (v.moteur === 'navigateur') this.cur = this.navigateur(S, v.id.slice(4), p, fin, repli); else this.cur = this.muet(S, p, fin); });
   }
   /** iPhone n'autorise la voix qu'après un premier geste : on l'ouvre au premier toucher, en silence. */
   debloquer() { try { if (typeof speechSynthesis !== 'undefined' && !speechSynthesis.speaking) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } this.ctx ??= new AudioContext(); void this.ctx.resume(); } catch { /* sans son */ } }
@@ -37,7 +39,7 @@ export class Parole {
     return { stop: () => { finir(); Y.cancel(); fin('coupe'); }, pause: () => { arret = true; H.on(false); Y.pause(); }, reprendre: () => { arret = false; Y.resume(); if (apres) { const f = apres; apres = null; f(); } else H.on(true); }, vitesse: () => {} };
   }
   private claude(S: Segment[], voix: string, p: (f: number) => void, fin: (r: 'fini' | 'coupe') => void, repli: (m?: string) => void): Lecture {
-    const tot = S.reduce((a, s) => a + s.t.length, 0), T = this.tts, H = this.horloge(() => tot / LENT, p); let mort = false; const L = S.filter(s => s.t.trim()).reduce<{ t: string; d: number }[]>((a, s) => { const x = a[a.length - 1]; if (x && Math.abs(x.d - s.debit) < .05 && x.t.length + s.t.length < 1500) x.t += s.t; else a.push({ t: s.t, d: s.debit }); return a; }, []); const off = T.onState?.(({ state }: any) => { if (!mort) H.on(state === 'speaking'); }); const rate = (d: number) => Math.min(1.5, Math.max(.7, this.vitesse * d));
+    const tot = S.reduce((a, s) => a + s.t.length, 0), T = this.tts, H = this.horloge(() => tot / LENT, p); let mort = false; const L = S.filter(s => s.t.trim()).reduce<{ t: string; d: number }[]>((a, s) => { const x = a[a.length - 1]; if (x && s.avant < 420 && Math.abs(x.d - s.debit) < .05 && x.t.length + s.t.length < 1500) x.t += s.t; else a.push({ t: s.t, d: s.debit }); return a; }, []); const off = T.onState?.(({ state }: any) => { if (!mort) H.on(state === 'speaking'); }); const rate = (d: number) => Math.min(1.5, Math.max(.7, this.vitesse * d));
     T.speak(L.map(x => ({ text: x.t, voice: voix, language: 'fr', rate: rate(x.d) }))).then(() => { if (mort) return; this.echecs = 0; mort = true; H.fin(); off?.(); fin('fini'); }, (e: any) => { if (mort) return; mort = true; H.fin(); off?.(); if (e?.code === 'viewer_stopped') { fin('coupe'); return; } if (e?.code === 'not_granted') { this.tts = null; depot.regler('voix', 'muet'); repli('Voix refusée : Orion continue en sous-titres. Tu peux la réactiver dans Réglages.'); return; } if (++this.echecs > 2) this.tts = null; repli(e?.code === 'busy' ? 'La dictée est en cours : lecture en sous-titres.' : 'Voix momentanément indisponible : lecture en sous-titres.'); });
     return { stop: () => { if (mort) return; mort = true; H.fin(); off?.(); T.stop?.(); fin('coupe'); }, pause: () => T.pause?.(), reprendre: () => T.resume?.(), vitesse: v => T.setRate?.(Math.min(1.5, Math.max(.7, v))) };
   }
