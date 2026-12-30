@@ -8,3 +8,5 @@ modeles-voix/
 test-results/
 essai.html
 *.orion
+.dev.vars
+.wrangler/

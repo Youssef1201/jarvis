@@ -1,5 +1,6 @@
 import type { Souvenir, TypeSouvenir } from './types';
 import { TYPES_SOUVENIR } from './types';
+import { motsDe } from './curiosite';
 import { type Alea, borne, id, JOUR, mots, norm, parente, reste } from './alea';
 /**
  * Episodic Memory. Rappel par parenté de sujet, importance et fraîcheur ; oubli progressif.
@@ -21,7 +22,7 @@ export class Memoire {
   }
   force(s: Souvenir, maintenant: number) { if (s.epingle) return 1; return borne(s.importance * (.35 + .65 * reste(maintenant - s.vu, VIE[s.type] * JOUR * (1 + .3 * s.rappels) / 2)) * s.confiance * 1.3); }
   /** Rappel utile à une demande : parenté avec le texte d'abord, force ensuite. */
-  rappeler(texte: string, maintenant: number, n = 6): Souvenir[] { const M = mots(texte); return this.actifs().map(s => ({ s, p: parente(M, [...mots(s.texte), ...s.sujets.flatMap(x => mots(x))]) * 1.6 + .35 * this.force(s, maintenant) + (s.type === 'ambition' || s.type === 'projet' ? .08 : 0) })).filter(x => x.p > .3).sort((a, b) => b.p - a.p).slice(0, n).map(x => x.s); }
+  rappeler(texte: string, maintenant: number, n = 6): Souvenir[] { const M = mots(texte); return this.actifs().map(s => ({ s, p: parente(M, motsDe(s)) * 1.6 + .35 * this.force(s, maintenant) + (s.type === 'ambition' || s.type === 'projet' ? .08 : 0) })).filter(x => x.p > .3).sort((a, b) => b.p - a.p).slice(0, n).map(x => x.s); }
   toucher(L: Souvenir[], maintenant: number) { for (const s of L) if (maintenant - s.vu > JOUR / 2) this.poser({ ...s, vu: maintenant, rappels: s.rappels + 1 }); }
   /** Oubli : seuls les souvenirs observés, faibles et anciens disparaissent. Ce que la personne a dit reste plus longtemps. */
   oublier(maintenant: number, max = 400) { const L = this.lire(); for (const s of L) if (!s.epingle && this.force(s, maintenant) < (s.source === 'dit' ? .05 : .11) && maintenant - s.vu > 30 * JOUR) this.oter(s.id); const R = this.lire().filter(s => !s.epingle).sort((a, b) => this.force(a, maintenant) - this.force(b, maintenant)); for (const s of R.slice(0, Math.max(0, this.lire().length - max))) this.oter(s.id); }

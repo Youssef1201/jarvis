@@ -1,5 +1,5 @@
 import type { Evenement, Humeur, Traits } from './types';
-import { borne, HEURE, melange, reste } from './alea';
+import { borne, HEURE, heureDe, melange, reste } from './alea';
 /**
  * Dynamic Mood Engine. État simulé, calculé à la demande : aucune boucle, aucun minuteur.
  * Chaque événement pousse des variables ; elles reviennent seules vers le tempérament.
@@ -7,7 +7,7 @@ import { borne, HEURE, melange, reste } from './alea';
 const DEMI_VIE: Record<keyof Omit<Humeur, 'date'>, number> = { entrain: 3 * HEURE, curiosite: 5 * HEURE, malice: 2 * HEURE, gravite: 1.5 * HEURE, complicite: 20 * HEURE };
 type Poussee = Partial<Omit<Humeur, 'date'>>;
 export function temperament(t: Traits, heure: number): Omit<Humeur, 'date'> { const jour = .5 + .5 * Math.cos((heure - 15) / 24 * 2 * Math.PI); return { entrain: borne(.35 + .35 * t.spontaneite * (.6 + .4 * jour)), curiosite: borne(.25 + .6 * t.curiosite), malice: borne(.15 + .45 * (t.humour + t.sarcasme) / 2 + .1 * t.excentricite), gravite: .15, complicite: borne(.2 + .4 * t.familiarite) }; }
-export const neuve = (t: Traits, d: Date): Humeur => ({ ...temperament(t, d.getHours()), date: d.getTime() });
+export const neuve = (t: Traits, d: Date): Humeur => ({ ...temperament(t, heureDe(d.getTime())), date: d.getTime() });
 export function humeurA(h: Humeur, t: Traits, maintenant: number, heure: number): Humeur { const B = temperament(t, heure), dt = maintenant - h.date; const f = (k: keyof typeof B) => melange(B[k], h[k], reste(dt, DEMI_VIE[k])); return { entrain: f('entrain'), curiosite: f('curiosite'), malice: f('malice'), gravite: f('gravite'), complicite: f('complicite'), date: maintenant }; }
 /** Effet d'un événement réel. La valeur (résultat, réaction) module le sens de la poussée. */
 export function pousser(e: Evenement): Poussee {

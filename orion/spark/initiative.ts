@@ -1,5 +1,5 @@
 import type { EtatSpark, Evenement, Forme, Graine, Humeur, Intention, Registre, Reglages, Ton, Traits } from './types';
-import { type Alea, attente, borne, HEURE, id, JOUR, mots, parente, tirer } from './alea';
+import { type Alea, attente, borne, HEURE, id, JOUR, jourDe, mots, parente, tirer } from './alea';
 import { GENRES, type Monde, poidsGraine } from './curiosite';
 import { heureCalme, tonPermis } from './contexte';
 import { chercher, ecart } from './surprise';
@@ -10,7 +10,6 @@ import { chercher, ecart } from './surprise';
  */
 export type Frein = 'inactif' | 'silencieux' | 'heures calmes' | 'occupé' | 'contexte' | 'plafond du jour' | 'trop tôt' | 'sans réponse';
 export interface Moment { maintenant: number; heure: number; registre: Registre; enCours?: boolean }
-const jourDe = (t: number) => new Date(t).toDateString();
 export const aujourdhui = (E: EtatSpark, t: number) => E.traces.filter(x => jourDe(x.date) === jourDe(t));
 /** Écart minimal entre deux interventions ; il s'allonge très vite quand elles restent sans réponse. */
 export const ecartMin = (E: EtatSpark, t: Traits) => (14 + 26 * (1 - t.spontaneite)) * 6e4 * (1 + E.relation.ignorees ** 2 * 1.5);

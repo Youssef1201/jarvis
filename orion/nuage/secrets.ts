@@ -1,0 +1,17 @@
+import type { Base, Env } from './base'; import { lireConf, poserConf } from './base';
+/** Cryptographie standard du navigateur (WebCrypto) : identique sur Cloudflare et sur Node. */
+const E = new TextEncoder(); export const oct = (t: string) => E.encode(t) as Uint8Array<ArrayBuffer>; export const texte = (b: BufferSource) => new TextDecoder().decode(b);
+export const b64u = (b: ArrayBuffer | Uint8Array) => { const a = b instanceof Uint8Array ? b : new Uint8Array(b); let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode(...a.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+export const deB64u = (s: string) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+export const joindre = (...L: Uint8Array[]) => { const a = new Uint8Array(L.reduce((s, x) => s + x.length, 0)); let o = 0; for (const x of L) { a.set(x, o); o += x.length; } return a; };
+export const hasard = (n = 32) => crypto.getRandomValues(new Uint8Array(n)); export const sha256 = async (x: string | Uint8Array<ArrayBuffer>) => new Uint8Array(await crypto.subtle.digest('SHA-256', typeof x === 'string' ? oct(x) : x));
+export async function hmac(cle: Uint8Array<ArrayBuffer>, m: Uint8Array<ArrayBuffer>) { return new Uint8Array(await crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', cle, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), m)); }
+/** Comparaison à temps constant : on compare deux empreintes à clé aléatoire, jamais les textes. */
+export async function memes(a: string, b: string) { const k = hasard(); const [x, y] = await Promise.all([hmac(k, oct(a)), hmac(k, oct(b))]); let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i]; return d === 0; }
+export async function hkdf(ikm: Uint8Array<ArrayBuffer>, sel: Uint8Array<ArrayBuffer>, info: Uint8Array<ArrayBuffer>, n: number) { return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: sel, info }, await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']), n * 8)); }
+/** Coffre : les secrets rangés en base sont chiffrés avec une clé dérivée du code d'accès, qui n'est pas en base. */
+async function cleCoffre(env: Env) { let sel = await lireConf(env.DB, 'sel'); if (!sel) { await env.DB.prepare("INSERT OR IGNORE INTO config(k, v) VALUES('sel', ?)").bind(b64u(hasard(16))).run(); sel = (await lireConf(env.DB, 'sel'))!; } return crypto.subtle.importKey('raw', await hkdf(oct(env.ORION_CODE ?? ''), deB64u(sel), oct('orion coffre v1'), 32), 'AES-GCM', false, ['encrypt', 'decrypt']); }
+export async function sceller(env: Env, k: string, v: string | null) { if (v === null) return void await poserConf(env.DB, 'coffre:' + k, null); const iv = hasard(12), c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: oct(k) }, await cleCoffre(env), oct(v)); await poserConf(env.DB, 'coffre:' + k, b64u(iv) + '.' + b64u(c)); }
+/** Rend null si rien n'est rangé ou si le code d'accès a changé depuis (la clé devient alors illisible, par construction). */
+export async function desceller(env: Env, k: string): Promise<string | null> { const v = await lireConf(env.DB, 'coffre:' + k); if (!v) return null; const [iv, c] = v.split('.'); try { return texte(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64u(iv), additionalData: oct(k) }, await cleCoffre(env), deB64u(c))); } catch { return null; } }
+export type { Base };
